@@ -43,6 +43,8 @@ npx skills add alchaincyf/huashu-design
 
 </div>
 
+> 🌐 **Official Guide, Examples & Quick Install**: [English Guide →](https://www.huasheng.ai/en/skills/huashu-design/?utm_source=github&utm_medium=readme&utm_campaign=huashu-design) | [中文指南 →](https://www.huasheng.ai/skills/huashu-design/?utm_source=github&utm_medium=readme&utm_campaign=huashu-design)
+
 ---
 
 <p align="center">
@@ -59,7 +61,7 @@ npx skills add alchaincyf/huashu-design
 
 ## 3.0 Showcase
 
-All made with 3.0. The first five are picked from 6 fresh prompts run for the launch: one sentence each, the agent picked the direction, the author didn't step in. The last two are the version that won the third blind round, and a real project the author built with it after release. (Prompts and on-page copy are in Chinese.)
+All made with 3.0. The first four are picked from 6 fresh prompts run for the launch: one sentence each, the agent picked the direction, the author didn't step in. The last two are the version that won the third blind round, and a real project the author built with it after release. (Prompts and on-page copy are in Chinese.)
 
 ### Web · *Thirty-six Views of Mount Fuji* online exhibition
 
@@ -73,14 +75,6 @@ A chapter on Prussian blue follows, based on the Met's spectral research; all 46
 
 <p align="center"><img src="https://github.com/alchaincyf/huashu-design/releases/download/v3.0.0/case-hokusai-prussian-blue.jpg" width="100%" alt="Prussian blue chapter"></p>
 <p align="center"><img src="https://github.com/alchaincyf/huashu-design/releases/download/v3.0.0/case-hokusai-all-46.jpg" width="60%" alt="All 46 prints"></p>
-
-### App · Mingji (birding log)
-
-> "Make a prototype of a birding log App"
-
-The real-world reference was CapWords, a 2025 Apple Design Award winner; `ref_board.py` screenshotted it into a reference board before any design started. What it borrowed: "peel a sticker out of a photo". Every bird is segmented from a real Wikimedia photo and stuck into a year-long notebook; the call waveforms are computed from real recordings.
-
-<p align="center"><img src="https://github.com/alchaincyf/huashu-design/releases/download/v3.0.0/case-mingji-birding-app.jpg" width="75%" alt="Mingji birding app board"></p>
 
 ### App · What's for dinner (home recipes)
 
@@ -508,3 +502,5 @@ Huasheng is an AI-native coder, independent developer, and AI content creator. N
 For collaborations or sponsored content, DM on any of the above.
 
 <p align="center"><img src="https://raw.githubusercontent.com/alchaincyf/alchaincyf/main/assets/follow.svg" width="100%" alt="Follow Huashu: WeChat 花叔 · Bilibili 花叔v · Xiaohongshu 花叔"></p>
+
+**More from Huashu:** [Bird Album](https://birdalbum.com/?utm_source=github&utm_medium=readme&utm_campaign=footer-huashu-design), an illustration of every bird species · [Sea Album](https://seaalbum.com/en/?utm_source=github&utm_medium=readme&utm_campaign=footer-huashu-design), sea creatures by color and type · [All projects](https://www.huasheng.ai/works/?utm_source=github&utm_medium=readme&utm_campaign=footer-huashu-design)

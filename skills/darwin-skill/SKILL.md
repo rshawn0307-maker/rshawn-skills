@@ -5,12 +5,12 @@ metadata:
   author: "花叔"
   homepage: "https://github.com/alchaincyf"
   repository: "https://github.com/alchaincyf/darwin-skill"
-  version: "3.0.2"
+  version: "3.0.3"
 ---
 
 # Darwin Skill 3.0
 
-> **来源声明**：本 skill 收录自 [alchaincyf/darwin-skill](https://github.com/alchaincyf/darwin-skill)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新可用仓库根目录 `scripts/sync-huashu.sh` 一键同步。
+> **来源声明**：本 skill 收录自 [alchaincyf/darwin-skill](https://github.com/alchaincyf/darwin-skill)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新后按仓库根目录脚本/ORIGIN 说明同步。
 
 > 借鉴Karpathy autoresearch的自主实验循环，让skill持续进化。
 > 核心循环没变：评估 → 改进 → 实测验证 → 人类确认 → 保留或回滚 → 生成成果卡片。

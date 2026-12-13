@@ -7,6 +7,8 @@
 - 本副本 `scripts/mac` 是本机编译的 Swift 内核（约 296K），上游不含该产物；更新时保留，换机后跑 `scripts/build.sh` 重建
 - 仓库副本不含该编译产物
 
+- 2026-12-13 同步上游 c9fa84c4（version: "1.1.3"）；仅同步变更文件，ORIGIN 与本地补丁保留
+
 上游更新后，在 rshawn-skills 仓库根目录手动同步（本 skill 未纳入 sync-huashu.sh，可按需加入其 SOURCES）：
 
 ```bash

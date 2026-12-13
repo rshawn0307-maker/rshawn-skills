@@ -5,12 +5,12 @@ metadata:
   author: "花叔"
   homepage: "https://github.com/alchaincyf"
   repository: "https://github.com/alchaincyf/huashu-art-motion"
-  version: "1.3.1"
+  version: "1.3.2"
 ---
 
 # 艺术动画
 
-> **来源声明**：本 skill 收录自 [alchaincyf/huashu-art-motion](https://github.com/alchaincyf/huashu-art-motion)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新可用仓库根目录 `scripts/sync-huashu.sh` 一键同步。
+> **来源声明**：本 skill 收录自 [alchaincyf/huashu-art-motion](https://github.com/alchaincyf/huashu-art-motion)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新后按仓库根目录脚本/ORIGIN 说明同步。
 
 ## 先分档：你按哪一档读
 

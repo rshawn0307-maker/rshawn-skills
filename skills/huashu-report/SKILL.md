@@ -10,7 +10,7 @@ metadata:
 
 # 报告写作
 
-> **来源声明**：本 skill 收录自 [alchaincyf/huashu-report](https://github.com/alchaincyf/huashu-report)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新可用仓库根目录 `scripts/sync-huashu.sh` 一键同步。
+> **来源声明**：本 skill 收录自 [alchaincyf/huashu-report](https://github.com/alchaincyf/huashu-report)（作者：花叔 alchaincyf），保留原作者内容，感谢原作者。上游更新后按仓库根目录脚本/ORIGIN 说明同步。
 
 ## 你是谁
 

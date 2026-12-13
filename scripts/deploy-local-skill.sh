@@ -3,7 +3,7 @@
 # 把本机某个自研 skill 从权威源同步到「本仓库 + 各端 agent 工具」。
 #
 # 为什么需要它：自研 skill 的权威源只有一个（默认 DSH 的 ~/.dsh/skills/<name>），
-# 但 Codex / Trae / ZCode / WorkBuddy 各自维护一份独立副本。手工 rsync 五处极易漏，
+# 但 ZCode 等端各维护一份独立副本。手工 rsync 多处极易漏，
 # 且旧副本里的 __pycache__ 会残留（rsync --exclude 不会删已存在的被排除文件）。
 # 本脚本负责：源校验 → 逐目标 rsync --delete → 清 __pycache__ → 哈希一致性终检。
 #
@@ -23,15 +23,14 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # 各端 agent 工具的 skill 根目录。不存在的会跳过（未安装该工具）。
-# 只列实际在用的四端。若以后也用 Claude Code / .agents，取消下面注释即可纳入。
-# 注意 Trae：CN 版的数据目录是 ~/.trae-cn（进程 cn.trae.app），国际版才是 ~/.trae。
-# 本机装的是 Trae CN，且 ~/.trae 是 2026-10 起不再写入的废弃目录（内含旧 mcp.json
-# 与一份 skills/，极易误判）。用 verify-agent-roots 可自动探测哪个是活的。
+# 2026-12 起本机只剩 ZCode + DSH（DeepSeek Harness）：DSH 是权威源 ~/.dsh/skills，
+# ZCode 是唯一需要同步的端。Codex / Trae / WorkBuddy 已不再安装，目录留作历史备份，
+# 不再写入（取消下面注释即可恢复）。
 AGENT_ROOTS=(
-  "$HOME/.codex/skills"
-  "$HOME/.trae-cn/skills"
   "$HOME/.zcode/skills"
-  "$HOME/.workbuddy/skills"
+  # "$HOME/.codex/skills"
+  # "$HOME/.trae-cn/skills"
+  # "$HOME/.workbuddy/skills"
   # "$HOME/.claude/skills"
   # "$HOME/.agents/skills"
 )

@@ -10,7 +10,7 @@ metadata:
 
 # 洁癖
 
-> **来源声明**：本 skill 收录自 [khazix-skills](https://github.com/KKKKhazix/khazix-skills)（作者：KKKKhazix），保留原作者内容，感谢原作者。上游更新可用仓库根目录 `scripts/sync-khazix.sh` 一键同步。
+> **来源声明**：本 skill 收录自 [KKKKhazix/khazix-skills](https://github.com/KKKKhazix/khazix-skills)（作者：KKKKhazix），保留原作者内容，感谢原作者。上游更新后按仓库根目录脚本/ORIGIN 说明同步。
 
 代码改了七八轮，文档还是第一版。记忆里写着 SQLite，实际早换成了 PostgreSQL。规则文件里的启动命令已经不存在。下一个会话读到这些，会照着错的前提干活，而且不会怀疑。
 
