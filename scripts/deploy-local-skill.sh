@@ -106,6 +106,7 @@ for DST in "${TARGETS[@]}"; do
     mkdir -p "$DST"
     rsync -a --delete \
       --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
+      --exclude='.huashu-skill-meta.json' \
       "$SRC/" "$DST/"
     # rsync 的 --exclude 不会删除目标端已存在的被排除项，需显式清理
     rm -rf "$DST/scripts/__pycache__" "$DST/__pycache__"
@@ -128,7 +129,8 @@ echo "==> 一致性终检"
 FAIL=0
 BASE_HASH=""
 for DST in "$SRC" "${TARGETS[@]}"; do
-  H="$(cd "$DST" && find . -type f ! -name '*.pyc' ! -path '*__pycache__*' | sort \
+  H="$(cd "$DST" && find . -type f ! -name '*.pyc' ! -path '*__pycache__*' \
+        ! -name '.huashu-skill-meta.json' | sort \
         | xargs md5 -q 2>/dev/null | md5 -q)"
   LABEL="$(echo "$DST" | sed "s|$HOME/||; s|$REPO_ROOT/|repo/|")"
   printf "    %-52s %s\n" "$LABEL" "$H"

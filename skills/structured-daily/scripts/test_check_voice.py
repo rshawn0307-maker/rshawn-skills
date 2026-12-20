@@ -88,6 +88,94 @@ class TestTips(unittest.TestCase):
         fails, _ = cv.check_tips(d)
         self.assertTrue(any("注水标语" in f for f in fails))
 
+    def test_tips_zhengce_words_pass_r4(self):
+        """政策线词汇（基层/干部/直报/备案/合并）应被 R4 识别为具体抓手。"""
+        d = copy.deepcopy(TIPS)
+        d["tiers"][0]["points"] = [
+            {"lead": "摸清负担底数", "body": "听基层干部说哪些事最耗时，把报表台账排个队。"},
+            {"lead": "砍掉重复事项", "body": "同类事项合并统计，村居只填一次。"},
+            {"lead": "减负晒在明处", "body": "减了哪些事项定期向基层公开。"}]
+        fails, _ = cv.check_tips(d)
+        self.assertEqual([f for f in fails if "AIR" in f], [])
+
+    def test_tips_chanye_words_pass_r4(self):
+        """产业线词汇（产业/工厂/攻关/改造）应被 R4 识别为具体抓手。"""
+        d = copy.deepcopy(TIPS)
+        d["tiers"][1]["points"] = [
+            {"lead": "创新为要", "body": "建实验室和中试平台，企业出题、团队攻关。"},
+            {"lead": "因地制宜布局", "body": "看本地产业家底定方向，园区强链补链。"},
+            {"lead": "改造传统产业", "body": "工厂设备更新、数字化改造先做起来。"},
+            {"lead": "绿色打底", "body": "绿色技术改造能源结构，高耗能环节上节能减排设备。"}]
+        fails, _ = cv.check_tips(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+    def test_answer_zhichang_words_pass_r4(self):
+        """职场协作线词汇（核实/打回/批注/留痕）应被 R4 识别。"""
+        d = copy.deepcopy(GOOD)
+        d["point1_body"] = "打回材料时批注写清依据，翻记录核实标准对人对事一致。"
+        d["point2_body"] = "约同事单独谈，把打回条目摊开逐条解释。"
+        d["point3_body"] = "改到位就反馈，留痕按规矩办，拿不准先问不越位。"
+        fails, _ = cv.check_answer(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+
+class TestFupan(unittest.TestCase):
+    def test_answer_fupan_words_pass_r4(self):
+        """复盘线动作词（找出来/对着看/摆在一起）应被 R4 识别（第012期缺口回填）。"""
+        d = copy.deepcopy(GOOD)
+        d["point1_body"] = "科室里同事先开口，我把评判标准找出来。"
+        d["point2_body"] = "把两边的材料摆在一起对着看，差距一眼清楚。"
+        d["point3_body"] = "科室里把两份材料摆在一起对着看，改完再核一遍。"
+        fails, _ = cv.check_answer(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+
+class TestSaiShiZhengJu(unittest.TestCase):
+    def test_answer_saisi_words_pass_r4(self):
+        """赛事文旅线角色词（跑者/游客/民宿/赞助商/选手/市民）应被 R4 识别（第013期缺口回填）。"""
+        d = copy.deepcopy(GOOD)
+        d["point1_body"] = "跑者加上亲友团订房吃饭，游客散场去逛景区，周边民宿一房难求。"
+        d["point2_body"] = "赞助商不来第二次，选手发一条吐槽，县城的服务跟不上。"
+        d["point3_body"] = "志愿者提前培训，赛后场馆向市民开放，承接培训和展会。"
+        fails, _ = cv.check_answer(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+    def test_answer_zhengju_words_pass_r4(self):
+        """证据维权线词（打印/比对/查重/归档/作者）应被 R4 识别（第015期缺口回填）。"""
+        d = copy.deepcopy(GOOD)
+        d["point1_body"] = "两篇稿子打印出来逐段比对，重合的句子用笔划出来，做成一张比对表。"
+        d["point2_body"] = "对方抄袭就固定截图，向平台投诉，引用不规范就向原作者致歉。"
+        d["point3_body"] = "官网发布增加查重环节，查重报告和比对表一起归档，下次调出来就能说清。"
+        fails, _ = cv.check_answer(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+
+class TestTipsZhiliMinsheng(unittest.TestCase):
+    """治理民生线词表（tips 枫桥经验/移风易俗/安全生产缺口回填）。"""
+
+    def _pro(self, bodies):
+        d = copy.deepcopy(TIPS)
+        d["tiers"][1]["points"] = [{"lead": f"要点{i}", "body": b} for i, b in enumerate(bodies, 1)]
+        return cv.check_tips(d)[0]
+
+    def test_tips_fengqiao_words_pass_r4(self):
+        """调解/受理 应被 R4 识别为具体抓手。"""
+        fails = self._pro(["人民调解、行政调解、司法调解衔接联动。", "综治中心一站式受理，诉求有人接。",
+                           "村居法律顾问坐班，引导群众依法去办。", "网格员日常排查，建台账。"])
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+    def test_tips_yifeng_words_pass_r4(self):
+        """调研/村民/妇联/家庭 应被 R4 识别。"""
+        fails = self._pro(["先调研本地彩礼行情，再对症下药。", "标准由村民会议议定写进村规民约。",
+                           "公益性婚恋服务常办，妇联、共青团一起出面。", "给零彩礼、低彩礼家庭发礼遇。"])
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+    def test_tips_anquan_words_pass_r4(self):
+        """员工/举报/整改/验收 应被 R4 识别。"""
+        fails = self._pro(["员工三级安全教育不走过场。", "对照判定标准逐项排查，四类措施一起落。",
+                           "隐患整改的措施、责任写清。", "内部举报奖励制度落到岗位。"])
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
 
 if __name__ == "__main__":
     loader = unittest.TestLoader()

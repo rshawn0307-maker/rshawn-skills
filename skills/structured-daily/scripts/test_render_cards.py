@@ -111,6 +111,35 @@ class TestWrap(unittest.TestCase):
         for line in lines[1:]:
             self.assertNotIn(line[0][0][0], "，。！？；：、")
 
+    def test_no_orphan_last_line(self):
+        """末行不得只剩一两个字（孤字）；挪字后仍不得超宽。"""
+        texts = ["专题培训会。你会如何开展?", "我就从这两处下手。", "让年轻人少花冤枉钱。",
+                 "开篇三禁：不编事不写场景不讲经历"]
+        for text in texts:
+            for max_w in (300, 400, 500, 600, 888):
+                lines = rc.wrap_text([(text, "regular")], {"regular": 32}, max_w)
+                last = lines[-1]
+                non_punct = [t for t, _ in last if t not in rc.NO_LINE_START]
+                self.assertGreaterEqual(
+                    sum(len(t) for t in non_punct), 2,
+                    f"{text[:10]}… max_w={max_w} 末行孤字：{''.join(t for t, _ in last)!r}")
+                for line in lines:
+                    width = sum(rc.font(k, 32).getlength(t) for t, k in line)
+                    self.assertLessEqual(width, max_w, f"{text[:10]}… max_w={max_w} 挪字后超宽")
+
+    def test_hanging_punctuation_never_exceeds_width(self):
+        """避头尾标点恰落在行尾时，整行实测宽度不得超 max_w（防右缘越界）。"""
+        texts = ["面试中“新时代枫桥经验”万能展开法（分 3 档，直接套用）",
+                 "一二三四五六七八九十一二三四五六七八九十，十一。",
+                 "面试中“推进农村移风易俗”万能展开法（分 3 档，直接套用）"]
+        for text in texts:
+            for max_w in (400, 500, 600, 700, 888):
+                lines = rc.wrap_text([(text, "black")], {"black": 42}, max_w)
+                for line in lines:
+                    width = sum(rc.font(k, 42).getlength(t) for t, k in line)
+                    self.assertLessEqual(
+                        width, max_w, f"{text[:12]}… max_w={max_w} 行宽 {width:.0f} 越界")
+
     def test_ascii_token_atomic(self):
         lines = rc.wrap_text([("马上打119和120", "regular")], {"regular": 32}, 200)
         joined = "".join(t for line in lines for t, _ in line)
@@ -156,6 +185,12 @@ class TestRender(unittest.TestCase):
             self.assertEqual(render("answer", long, d), 0)
             self.assertGreaterEqual(len(list(Path(d).glob("*.png"))), 7)
 
+    def test_cta_never_overlaps_footer(self):
+        """closing 长稿时 CTA 引流块必须整块翻页，不得压入页脚间隙（verify_layout 兜底）。"""
+        with tempfile.TemporaryDirectory() as d:
+            long_close = dict(ANSWER, mindmap=MINDMAP, closing=ANSWER["closing"] * 3)
+            self.assertEqual(render("answer", long_close, d), 0)
+
     def test_check_only_does_not_write(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(render("answer", ANSWER, d, check=True), 0)
@@ -184,45 +219,52 @@ class TestRender(unittest.TestCase):
                 self.assertLessEqual(right, 984, f"{p.name} 右缘 {right} 越界")
 
     def test_mindmap_lines_do_not_cross_labels(self):
-        """导图连线不得穿过任何标签文字（DESIGN 5.6 硬规则；长 root 回归）。"""
+        """导图连线不得穿过任何标签文字（DESIGN 5.6 硬规则；长 root 回归＋root 文字框）。"""
         import copy
-        tree = copy.deepcopy(MINDMAP)
-        tree["root"] = "规矩不能让，路要指够"
-        boxes, pts = [], []
-        orig_dl, orig_cb = rc.draw_lines, rc._cubic
+        for root_label in ("规矩不能让，路要指够", "真假冷清", "核心观点"):
+            tree = copy.deepcopy(MINDMAP)
+            tree["root"] = root_label
+            boxes, pts, starts = [], [], []
+            orig_dl, orig_cb = rc.draw_lines, rc._cubic
 
-        def spy_dl(dr, pos, lines, sizes, lh, fill, **kw):
-            widths = []
-            for line in lines:          # 每行 = [(text, kind), ...]
-                x = pos[0]
-                for t, k in line:
-                    x += rc.font(k, sizes[k]).getlength(t)
-                widths.append(x - pos[0])
-            w = max(widths) if widths else 0
-            boxes.append((pos[0], pos[1], pos[0] + w, pos[1] + lh * len(lines)))
+            def spy_dl(dr, pos, lines, sizes, lh, fill, **kw):
+                widths = []
+                for line in lines:          # 每行 = [(text, kind), ...]
+                    x = pos[0]
+                    for t, k in line:
+                        x += rc.font(k, sizes[k]).getlength(t)
+                    widths.append(x - pos[0])
+                w = max(widths) if widths else 0
+                boxes.append((pos[0], pos[1], pos[0] + w, pos[1] + lh * len(lines)))
 
-        def spy_cb(dr, p1, p2, color, width=3, steps=26):
-            orig_cb(dr, p1, p2, color, width, steps)
-            mx = (p1[0] + p2[0]) / 2
-            c1, c2 = (mx, p1[1]), (mx, p2[1])
-            for i in range(steps + 1):
-                t = i / steps
-                x = ((1 - t) ** 3 * p1[0] + 3 * (1 - t) ** 2 * t * c1[0]
-                     + 3 * (1 - t) * t ** 2 * c2[0] + t ** 3 * p2[0])
-                y = ((1 - t) ** 3 * p1[1] + 3 * (1 - t) ** 2 * t * c1[1]
-                     + 3 * (1 - t) * t ** 2 * c2[1] + t ** 3 * p2[1])
-                pts.append((x, y))
+            def spy_cb(dr, p1, p2, color, width=3, steps=26):
+                orig_cb(dr, p1, p2, color, width, steps)
+                starts.append(p1)
+                mx = (p1[0] + p2[0]) / 2
+                c1, c2 = (mx, p1[1]), (mx, p2[1])
+                for i in range(steps + 1):
+                    t = i / steps
+                    x = ((1 - t) ** 3 * p1[0] + 3 * (1 - t) ** 2 * t * c1[0]
+                         + 3 * (1 - t) * t ** 2 * c2[0] + t ** 3 * p2[0])
+                    y = ((1 - t) ** 3 * p1[1] + 3 * (1 - t) ** 2 * t * c1[1]
+                         + 3 * (1 - t) * t ** 2 * c2[1] + t ** 3 * p2[1])
+                    pts.append((x, y))
 
-        rc.draw_lines, rc._cubic = spy_dl, spy_cb
-        try:
-            rc.mindmap_page(tree)
-        finally:
-            rc.draw_lines, rc._cubic = orig_dl, orig_cb
-        bad = [pt for pt in pts for b in boxes
-               if b[0] - 2 <= pt[0] <= b[2] + 2 and b[1] - 2 <= pt[1] <= b[3] + 2]
-        self.assertEqual(bad, [])
-        self.assertGreater(len(pts), 40)
-        self.assertGreater(len(boxes), 6)
+            rc.draw_lines, rc._cubic = spy_dl, spy_cb
+            try:
+                rc.mindmap_page(tree)
+            finally:
+                rc.draw_lines, rc._cubic = orig_dl, orig_cb
+            # root 文字框：由连线起点 y 反推（上分支 root_y-20 / 下分支 root_y+20）
+            ys = sorted(set(p[1] for p in starts if abs(p[0] - 108) < 1))
+            root_y = (min(ys) + max(ys)) / 2
+            root_w = rc.font("bold", 28).getlength(tree["root"])
+            boxes.append((120, root_y - 14, 120 + root_w, root_y + 14))
+            bad = [pt for pt in pts for b in boxes
+                   if b[0] - 2 <= pt[0] <= b[2] + 2 and b[1] - 2 <= pt[1] <= b[3] + 2]
+            self.assertEqual(bad, [], f"root={root_label!r} 连线穿字")
+            self.assertGreater(len(pts), 40)
+            self.assertGreater(len(boxes), 6)
 
 
 if __name__ == "__main__":

@@ -110,6 +110,27 @@ def _tokens(text: str) -> list[str]:
 # 折行（中文避头尾 + ASCII 原子）：见 wrap_text
 
 
+def _avoid_widow(lines: list[list[tuple[str, str]]]):
+    """末行只剩一两个字（孤字）时，把上一行末个词连同其后标点一起挪下来。"""
+    if len(lines) < 2:
+        return lines
+    last, prev = lines[-1], lines[-2]
+    non_punct = [t for t, _ in last if t not in NO_LINE_START]
+    if sum(len(t) for t in non_punct) > 1:
+        return lines
+    idx = None
+    for i in range(len(prev) - 1, -1, -1):
+        if prev[i][0] not in NO_LINE_START:
+            idx = i
+            break
+    if idx is None or idx == 0:
+        return lines
+    moved = prev[idx:]
+    lines[-2] = prev[:idx]
+    lines[-1] = moved + last
+    return lines
+
+
 def wrap_text(segments: list[tuple[str, str]], sizes: dict[str, int], max_w: int):
     """精确折行：按每段的实际字号测量。"""
     lines: list[list[tuple[str, str]]] = [[]]
@@ -120,6 +141,16 @@ def wrap_text(segments: list[tuple[str, str]], sizes: dict[str, int], max_w: int
         for tok in _tokens(text):
             w = f.getlength(tok)
             if lines[-1] and tok and tok[0] in NO_LINE_START:
+                if cur_w + w <= max_w:
+                    lines[-1].append((tok, kind))
+                    cur_w += w
+                    continue
+                # 避头尾标点放行尾会越界：把上一 token 一并挪到下一行，标点跟随其后
+                if len(lines[-1]) >= 2:
+                    moved = lines[-1].pop()
+                    lines.append([moved, (tok, kind)])
+                    cur_w = font(moved[1], sizes[moved[1]]).getlength(moved[0]) + w
+                    continue
                 lines[-1].append((tok, kind))
                 cur_w += w
                 continue
@@ -133,7 +164,7 @@ def wrap_text(segments: list[tuple[str, str]], sizes: dict[str, int], max_w: int
                     cur_w = 0
             lines[-1].append((tok, kind))
             cur_w += w
-    return lines
+    return _avoid_widow(lines)
 
 
 def draw_lines(draw: ImageDraw.ImageDraw, xy, lines, sizes: dict[str, int],
@@ -349,7 +380,9 @@ def mindmap_page(tree: dict) -> Image:
     for i, b in enumerate(branches):
         color = BRANCH_COLORS[i % len(BRANCH_COLORS)]
         cy, cx, _ = place(b, 1, y, color)
-        _cubic(d, (root_x0 - 12, root_y), (cx - 23, cy), color)
+        # 连线起点在 root 文字上/下边缘之外（±20px），防水平段穿过 root 文字
+        sy = root_y - 20 if cy < root_y else root_y + 20
+        _cubic(d, (root_x0 - 12, sy), (cx - 23, cy), color)
         y += b["_h"] + GAP_B
     return page.img
 
@@ -557,13 +590,18 @@ def render_answer(data: dict) -> list[Image.Image]:
     for i in (1, 2, 3):
         flow.paragraph([(data[f"point{i}_lead"], "regular")], space_before=26, indent=False)
         flow.paragraph([(data[f"point{i}_body"], "regular")], space_before=6, indent=False)
-    flow.paragraph([(data["closing"], "regular")], space_before=26)
     cta = str(data.get("cta") or DEFAULT_CTA)   # schema：缺省沿用固定引流句
-    flow.rule()
     sizes = {"bold": 26}
-    lines = wrap_text([(cta, "bold")], sizes, W - MARGIN_L - MARGIN_R)
-    draw_lines(flow.page.d, (MARGIN_L, flow.y), lines, sizes, 42, RED)
-    flow.y += len(lines) * 42
+    cta_lines = wrap_text([(cta, "bold")], sizes, W - MARGIN_L - MARGIN_R)
+    cta_h = len(cta_lines) * 42 + 46
+    cl_lines = wrap_text([(data["closing"], "regular")], {"regular": BODY_SIZE}, W - MARGIN_L - MARGIN_R)
+    # closing+CTA 绑定一块预留空间：常规稿同页；closing 超整页时内部再分页，CTA 画前兜底
+    flow.ensure(int(len(cl_lines) * BODY_LINE) + 26 + cta_h)
+    flow.paragraph([(data["closing"], "regular")], space_before=26)
+    flow.ensure(cta_h)
+    flow.rule()
+    draw_lines(flow.page.d, (MARGIN_L, flow.y), cta_lines, sizes, 42, RED)
+    flow.y += len(cta_lines) * 42
     imgs += flow.finish()
     imgs.append(brand_page())
     return imgs
