@@ -14,6 +14,7 @@ MIN_CASES = 8
 DATA = Path(__file__).resolve().parent / "testdata"
 GOOD = json.loads((DATA / "answer_ok.json").read_text(encoding="utf-8"))
 TIPS = json.loads((DATA / "tips_ok.json").read_text(encoding="utf-8"))
+BREAKTHROUGH = json.loads((DATA / "breakthrough_ok.json").read_text(encoding="utf-8"))
 
 
 class TestAnswer(unittest.TestCase):
@@ -150,6 +151,15 @@ class TestSaiShiZhengJu(unittest.TestCase):
         self.assertEqual([f for f in fails if "R4" in f], [])
 
 
+class TestZiworenzhiXuexi(unittest.TestCase):
+    def test_answer_xuexi_words_pass_r4(self):
+        """自我认知·学习能力线动作词（整理/贴/翻）应被 R4 识别（第016期缺口回填）。"""
+        d = copy.deepcopy(GOOD)
+        d["point2_body"] = "整理一本问题本，每笔边上写卡在哪。本子左边贴办件单，右边写一句原因。下班前只翻这一本。"
+        fails, _ = cv.check_answer(d)
+        self.assertEqual([f for f in fails if "R4" in f], [])
+
+
 class TestTipsZhiliMinsheng(unittest.TestCase):
     """治理民生线词表（tips 枫桥经验/移风易俗/安全生产缺口回填）。"""
 
@@ -175,6 +185,115 @@ class TestTipsZhiliMinsheng(unittest.TestCase):
         fails = self._pro(["员工三级安全教育不走过场。", "对照判定标准逐项排查，四类措施一起落。",
                            "隐患整改的措施、责任写清。", "内部举报奖励制度落到岗位。"])
         self.assertEqual([f for f in fails if "R4" in f], [])
+
+
+class TestBreakthrough(unittest.TestCase):
+    """模板突破线：B1 真旧模板 / B2 不退回空话 / B3 三层骨架落地 / B4 装配真题 / B5 篇幅。"""
+
+    def test_good_fixture_passes(self):
+        fails, _ = cv.check_breakthrough(BREAKTHROUGH)
+        self.assertEqual(fails, [])
+
+    def test_fake_old_template_fails_b1(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["old_template"]["quote"] = "我觉得这道题要辩证看待"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B1" in f for f in fails))
+
+    def test_old_cliche_in_new_answer_fails_b2(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["component"]["text"] += "说到底还是监管不到位。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B2" in f for f in fails))
+
+    def test_skeleton_missing_in_assembled_fails_b3(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["assembled"] = d["demo"]["assembled"].replace("监督缺硬约束", "监督太软")
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B3" in f and "监督缺硬约束" in f for f in fails))
+
+    def test_copy_paste_demo_fails_b4(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["assembled"] = d["component"]["text"]
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B4" in f for f in fails))
+
+    def test_near_copy_demo_fails_b4(self):
+        """只替换两三个词的「近似复制」也必须被 B4 拦下。"""
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["assembled"] = (d["component"]["text"]
+                                  .replace("基层", "乡镇").replace("项目", "工程")
+                                  .replace("群众", "村民"))
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B4" in f for f in fails))
+
+    def test_demo_without_question_terms_fails_b4(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["assembled"] = ("根子不在老人好骗，而在三个缺口叠在了一起。第一，供给缺口。"
+                                  "一位难求，没别处可去，才让机构敢把体验课做成推销会。"
+                                  "第二，预付资金缺口。钱进了账户，没有硬规矩。"
+                                  "第三，违法成本缺口。罚的只是广告费。")
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B4" in f and "题干独有" in f for f in fails))
+
+    def test_over_budget_fails_b5(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["recap"] = d["recap"] * 6
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B5 recap" in f for f in fails))
+
+    def test_slogan_fails_b6(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["note"] += "这充分体现了治理的温度。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B6" in f for f in fails))
+
+    def test_cover_title_over_budget_fails_b5(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["cover_title"] = "别再用“老人好骗”解释坑老了这句话真的已经太长太长了"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B5 cover_title" in f for f in fails))
+
+    def test_malformed_component_does_not_crash(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["component"] = "not-a-dict"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(fails)
+
+    def test_single_cliche_hit_fails_b1(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["old_template"]["quote"] = "监管不到位，再说全是命不好"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B1" in f for f in fails))
+
+    def test_synonym_cliche_in_answer_fails_b2(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["assembled"] += "说到底还是制度不完善。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B2" in f and "制度不完善" in f for f in fails))
+
+    def test_duplicate_skeleton_fails_b3(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        sk = d["component"]["skeleton"]
+        d["component"]["skeleton"] = [sk[0], sk[0], sk[0]]
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B3" in f and "互不相同" in f for f in fails))
+
+    def test_skeleton_out_of_order_fails_b3(self):
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["component"]["skeleton"] = list(reversed(d["component"]["skeleton"]))
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B3" in f and "顺序" in f for f in fails))
+
+    def test_short_question_single_unique_object_passes_b4(self):
+        """短题干只有一个独有对象（政务）时，回流 1 个即可，不能被二字片段阈值误杀。"""
+        overlap, need = cv._question_overlap(
+            "请谈谈你对“AI+政务”的看法。",
+            "通用机制：材料缺口、数据缺口、责任缺口。",
+            "AI进政务大厅，电子证照、低保记录、社保缴费记录，一网通办。",
+        )
+        self.assertEqual(need, 1)
+        self.assertIn("政务", overlap)
 
 
 if __name__ == "__main__":

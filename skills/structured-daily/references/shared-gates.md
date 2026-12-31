@@ -20,7 +20,7 @@
 | 7 | 盲测试答出厂验收 | 按 `references/blind-test-protocol.md`：学生 persona 只读帖子全文（题目+思路大纲+逐字稿），独立产出新题完整定调版答题，判据四项全过 blind_test_result 写"通过"；未过回炉（回步 3 改写） |
 | 8 | content_rules.py 出厂门禁 | `python3 scripts/content_rules.py --line answer --pending <pending_answer.json> --meta <draft_meta>`，**R0/R14 exit 0** 才进 CHECKPOINT；answer pending 校验与引擎 `render_cards.py` 的 `ANSWER_REQUIRED` / `core_views` 恰 3 条消费契约同表防漂移（docx/v3 引擎已归档，不再作为对表对象） |
 | 9 | CHECKPOINT 用户弹窗（复核两处齐备） | 两处弹窗：①题干确认弹窗（步 1 执行，用户可"换一道"）②成稿前后对比 3-5 处弹窗（步 4 去 AI 味后执行）；本步复核两处弹窗记录齐备，**缺一不进渲染** |
-| 10 | 引擎出稿 + 渲染近似检查 | draft 写入 final JSON → `python3 scripts/render_cards.py --mode answer --final <final JSON> --project-root <项目根> --outdir <期目录> --period-id <draft-id>`（v4 双模式：PIL 直出 6–8 张 1080×1440 PNG + 笔记文案.md；封面/思维导图/逐字稿自动分页/收尾引流/品牌页；只折行不截断、数字串不腰斩、缺字体 FAIL、outdir 越界 FAIL、尺寸异常 FAIL、渲染成功才追加 progress done，exit 0/1，机制见 `shared-engine-safety.md`，版式见 `references/DESIGN.md`）；渲染近似检查见「渲染近似检查」节；结论如实标注，**发布端复核才闭环** |
+| 10 | 引擎出稿 + 渲染近似检查 | draft 写入 final JSON → `python3 scripts/render_cards.py --mode answer --final <final JSON> --project-root <项目根> --outdir <期目录> --period-id <draft-id>`（v5 三模式：PIL 直出 1080×1440 PNG + 笔记文案.md；answer 5–8 张 / tips 5–7 张 / breakthrough 固定 5 张；只折行不截断、数字串不腰斩、缺字体 FAIL、outdir 越界 FAIL、尺寸异常 FAIL、渲染成功才追加 progress done，exit 0/1，机制见 `shared-engine-safety.md`，版式见 `references/DESIGN.md`；本表为 answer 线步骤，breakthrough 线见 SKILL「模式 C」6 步）；渲染近似检查见「渲染近似检查」节；结论如实标注，**发布端复核才闭环** |
 
 ## humanizer-zh 诊断 agent 契约
 

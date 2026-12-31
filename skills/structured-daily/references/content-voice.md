@@ -1,7 +1,7 @@
 # 内容味道契约（content-voice）
 
-> 适用：structured-daily 双模式（answer / tips）。这是「反程序化」的唯一内容事实源。
-> 程序门禁：`scripts/check_voice.py`（R1–R7）；措辞门禁：`scripts/check_prose.py`。
+> 适用：structured-daily 三模式（answer / tips / breakthrough）。这是「反程序化」的唯一内容事实源。
+> 程序门禁：`scripts/check_voice.py`（answer R1–R7 / tips / breakthrough B1–B6）；措辞门禁：`scripts/check_prose.py`。
 
 ## 0. 先认清问题：读者说的「程序化」是什么
 
@@ -32,6 +32,20 @@
 4. **每点至少 2 个现场细节**（answer）：数字＋单位、具体角色（商家/窗口/社区/领导/当事人）、具体动作（走访/登记/回访/广播/公示）三者合计 ≥2。tips 线：AIR 整档 ≥1，Pro / Pro Max 每点 ≥1。
 5. **全篇至少 1 处边界**：说清这招什么时候不适用（「如果题干问的是如何看待，就先讲意义再讲做法」「遇到已造成伤害的题，两面压短」）。
 
+## 2A. 模板突破线（breakthrough）硬线
+
+> 考官线的新主形态。一句话：**一期只拆一件旧模板，只换一件高分组件，只配一道真题装配。** 不是知识合集，也不是换皮的「万能模板」。
+
+1. **拆真模板**：`old_template.quote` 必须至少命中 2 条、且整体引用 ≤60 字的考官听腻空话（监管不到位 / 法规不完善 / 意识不强…，词表见 check_voice）；`why` ≤140 字，用考官会追问的「哪一环？谁负责？哪条规矩？」戳破，不写数据考据长文。
+2. **一期只给一件组件**：`component.layer` 取 危害层 / 原因层 / 对策层 / 意义层 之一，只攻一层；`skeleton` 恰 3 条递进短语，每条 ≤14 字。
+3. **三层必须往深走**：不是并列的三个空词，而是递进链条（个人 → 行业 → 规则；供给 → 资金 → 成本；事前 → 事中 → 事后…），行文要写成「一条链/一环扣一环」，不能一边说递进一边写「三个缺口叠在一起」。骨架三词必须互不相同，并**按序原样出现在组件原文与装配段**。
+4. **组件能直说**：`component.text` 120–280 字，考场可直接背走；每层至少一个具体的人/事/机制；旧模板空话词在答案里任何一条重现，B2 直接拦（不是只拦 quote 里出现过的那几个词）；其他注水标语由 B6 拦。
+5. **触发信号**：`component.trigger` ≤48 字，写清「题干出现什么词就用它」——教读者认场景、取组件，而不是背万能段。
+6. **真题真装配**：`demo.question` 来自真题库，`demo.source` 必填写清（日期/地区/场次/回忆版性质）；`demo.assembled` 120–300 字，必须回流题干**独有**的具体对象词（组件原文里没有的二字片段）≥2 个；短题干只有一个独有对象词时回流 ≥1 个即可；按序包含全部三条骨架；去掉骨架后与组件原文逐字重合 ≤50%、最长连续相同 ≤20 字。组件原文写通用机制，本题细节只在装配段出现；禁止换几个词就交差，也禁止把或然写成实然（数字/法律口径按题库与官方口径）。
+7. **点透一句**：`demo.note` ≤90 字，讲清这一段的劲在哪（机制/递进/翻案），不复述全文。
+8. **落边界**：`recap` ≤100 字，讲清什么时候不适用、该换哪件组件；不复述骨架行；不预告尚未写卡入库的下期。
+9. **篇幅总上限**：`cover_title`、`cover_line2` 各 ≤24 字；`why + trigger + text + assembled + note + recap` 合计 ≤900 字；成品**固定 5 张**（封面 / 拆旧换新 / 真题装配 / 一眼记住 / 品牌页），每页必须一页装下；排成 6 张即 FAIL，按字段上限删字，不许续页或凑页。
+
 ## 3. 内容源优先级（防止空对空）
 
 | 优先级 | 来源 | 要求 |
@@ -54,11 +68,13 @@
 ```bash
 python3 scripts/check_voice.py --mode answer --final <final.json>
 python3 scripts/check_voice.py --mode tips   --final <final.json>
+python3 scripts/check_voice.py --mode breakthrough --final <final.json>
 python3 scripts/check_prose.py <检查文本文件>
 ```
 
 - `check_voice` 的 FAIL 必须清零；WARN（句长、边界、短句占比）人工判断后处理。
 - `check_prose` 仍按原口径：硬禁词清零；tips 检查文本用「。」连接 lead 与 body，不用「：」。
+- breakthrough 的 check_prose 检查文本：用「。」连接 `old_template.why、component.trigger、component.text、demo.assembled、demo.note、recap`。冒号、破折号会被 check_prose 判「需要修改」，成稿直接用逗号/句号改写。
 
 ## 6. 防过度修改
 

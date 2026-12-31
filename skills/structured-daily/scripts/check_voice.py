@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""check_voice.py — 内容「反程序化」门禁（结构化双线）
+"""check_voice.py — 内容「反程序化」门禁（结构化三线：answer / tips / breakthrough）
 
 检查的不是错别字，是读者能感觉到的模板腔：
   R1 框架密度：answer 必须有 mindmap（≥4 分支、≥12 叶子），叶子要具体
@@ -14,9 +14,11 @@
 用法：
   python3 check_voice.py --mode answer --final <final.json>
   python3 check_voice.py --mode tips   --final <final.json>
+  python3 check_voice.py --mode breakthrough --final <final.json>
 exit 0 = 无 FAIL（WARN 会打印但放行）；exit 1 = 有 FAIL。
 """
 import argparse
+import difflib
 import json
 import re
 import sys
@@ -53,9 +55,37 @@ ACTION = ["打电话", "走访", "登记", "回访", "广播", "公示", "排查
           "保护", "种粮", "托管", "减损",
           "找出来", "对着看", "摆在一起",  # 复盘线扩充（第012期缺口回填）
           "比对", "查重", "归档", "打印",  # 证据维权线扩充（第015期缺口回填）
-          "调解", "受理", "调研", "举报", "整改", "验收"]  # 治理民生线扩充（tips 枫桥经验/移风易俗/安全生产缺口回填）
+          "调解", "受理", "调研", "举报", "整改", "验收",  # 治理民生线扩充（tips 枫桥经验/移风易俗/安全生产缺口回填）
+          "整理", "贴", "翻"]  # 自我认知·学习能力线扩充（第016期缺口回填：十笔旧业务/整理问题本/贴办件单/翻这一本）
 DETAIL = re.compile(r"\d+\s*(?:个|天|小时|分钟|工作日|元|%|米|人|次|份|户|家|条|张)")
 BOUNDARY = re.compile(r"如果|遇到|一旦|前提|不适用|边界|除非|否则")
+
+# 「模板突破」旧模板词表：被拆穿的必须是考官听腻的通用空话（不是自造的稻草人）
+BREAKTHROUGH_CLICHES = (
+    "监管不到位", "监管缺位", "监管缺失", "监管不力", "法规不完善", "法律不完善",
+    "法规不健全", "法律不健全", "制度不健全", "制度不完善", "机制不健全", "长效机制不健全",
+    "意识不强", "意识淡薄", "宣传不到位", "宣传不够", "宣传引导不够", "重视不够",
+    "领导重视", "加强宣传", "完善制度", "完善立法", "提高认识", "加大投入",
+    "执法不严", "违法成本低", "违法成本过低", "道德滑坡", "素质不高", "人人有责",
+    "齐抓共管", "形成合力", "压实责任", "营造氛围", "久久为功", "诚信缺失",
+    "侵犯了群众利益", "危害社会", "对社会有危害", "社会危害", "具有重要意义",
+    "大力推广", "加强监管", "广泛宣传",
+)
+BT_SLOGANS = ("齐抓共管", "形成合力", "压实责任", "营造氛围", "久久为功", "提高认识",
+              "加大投入", "形成良好氛围", "多措并举", "综合施策")
+BREAKTHROUGH_MAX = {"why": 140, "trigger": 48, "text": 280, "assembled": 300,
+                    "note": 90, "recap": 100}
+BREAKTHROUGH_MIN = {"text": 120, "assembled": 120}
+BREAKTHROUGH_TOTAL_MAX = 900
+BT_STOP_GRAMS = {
+    "对此", "怎么", "么看", "你怎", "谈谈", "看法", "理解", "认识", "你的", "这种",
+    "这类", "现象", "问题", "请问", "你认", "认为", "如何", "是否", "我们", "应该",
+    "什么", "一些", "不少", "存在", "出现", "进行", "近期", "当前", "如今", "年来",
+    "日益", "火爆", "成为", "重要", "途径", "然而", "随着", "推动", "促进", "实现",
+    "工作", "发展", "进行", "相关", "有关", "一个", "一种", "没有", "可以", "需要",
+    "请谈", "谈你", "你对", "对于", "说说", "聊聊", "请你", "你来", "一下",
+    "的看", "的理", "的认", "你是", "怎样",
+}
 
 
 def sentences(text):
@@ -174,13 +204,159 @@ def check_tips(d):
     return fails, warns
 
 
+def _cn_len(s) -> int:
+    return len("".join(str(s or "").split()))
+
+
+def _bigrams(s: str) -> set[str]:
+    out = set()
+    for run in re.findall(r"[\u4e00-\u9fff]{2,}", s):
+        for i in range(len(run) - 1):
+            out.add(run[i:i + 2])
+    return out
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^\u4e00-\u9fffA-Za-z0-9]", "", s)
+
+
+def _strip_skeleton(s: str, skeleton: list[str]) -> str:
+    """去掉三层骨架词后再比相似度（骨架本来就要重复，不能算照搬）。"""
+    for k in sorted(skeleton, key=len, reverse=True):
+        s = s.replace(k, "")
+    return _squash(s)
+
+
+def _question_overlap(question: str, text: str, assembled: str) -> tuple[set[str], int]:
+    """装配段回流「题干独有、组件原文没有」的二字片段。
+
+    短题干可能只有一个独有对象（如「政务」），此时要求回流 1 个即可，避免误杀；
+    题干独有片段 ≥2 时要求回流 ≥2 个。返回 (命中的片段集合, 所需数量)。
+    """
+    q_only = (_bigrams(question) - BT_STOP_GRAMS) - _bigrams(text)
+    overlap = q_only & _bigrams(assembled)
+    return overlap, min(2, len(q_only))
+
+
+def check_breakthrough(d):
+    """模板突破线：拆穿一个真旧模板 → 换上一件三层组件 → 真题里真的装上。
+
+    B1 旧模板必须命中历史空话；B2 新写的答案里不得再出现该空话；
+    B3 三层骨架必须原样落在组件原文与装配段里；B4 装配段必须换题干细节（不是复制原文）；
+    B5 篇幅红线（一期只留干货）；B6 禁注水标语；节奏只 WARN。
+    """
+    fails, warns = [], []
+    ot = d.get("old_template") if isinstance(d.get("old_template"), dict) else {}
+    comp = d.get("component") if isinstance(d.get("component"), dict) else {}
+    demo = d.get("demo") if isinstance(d.get("demo"), dict) else {}
+    quote = str(ot.get("quote", ""))
+    why = str(ot.get("why", ""))
+    trigger = str(comp.get("trigger", ""))
+    text = str(comp.get("text", ""))
+    assembled = str(demo.get("assembled", ""))
+    note = str(demo.get("note", ""))
+    recap = str(d.get("recap", ""))
+    raw_sk = comp.get("skeleton")
+    skeleton = ([str(x).strip() for x in raw_sk if str(x).strip()]
+                if isinstance(raw_sk, list) else [])
+
+    # B1 旧模板是真实、烂大街的空话
+    hits = [w for w in BREAKTHROUGH_CLICHES if w in quote]
+    if len(hits) < 2:
+        fails.append("B1 旧模板至少命中 2 条约定的通用空话（如 监管不到位＋法规不完善＋意识不强）；"
+                     "「模板突破」拆的必须是真模板，不能自造稻草人")
+    if _cn_len(quote) > 60:
+        fails.append(f"B1 旧模板引用 {_cn_len(quote)} 字，超 60 字（只引那句空话，不写小作文）")
+
+    # B2 新写的答案里不得再退回旧空话（why 允许引用旧模板，故只查答案文本）
+    answer_new = text + assembled + recap
+    for w in BREAKTHROUGH_CLICHES:
+        if w in answer_new:
+            fails.append(f"B2 新组件或装配段里又出现了旧模板原句「{w}」——只换了包装，没换内容")
+
+    # B3 三层骨架可跟读、可复用：互不相同、按序出现在组件原文与装配段
+    if len(skeleton) != 3:
+        fails.append("B3 骨架必须是 3 条递进短语")
+    elif len(set(skeleton)) != 3:
+        fails.append("B3 骨架三条必须互不相同（同义反复不算三层）")
+    else:
+        for label, hay in (("组件原文", text), ("装配段", assembled)):
+            pos = []
+            for s in skeleton:
+                idx = hay.find(s)
+                if idx < 0:
+                    fails.append(f"B3 骨架「{s}」没有出现在{label}里（骨架与{label}对不上）")
+                else:
+                    pos.append(idx)
+            if len(pos) == 3 and pos != sorted(pos):
+                fails.append(f"B3 骨架在{label}里的出现顺序与 skeleton 不一致（按 A→B→C 依次写）")
+
+    # B4 装配段＝在真题里装出来，不是复制组件原文
+    if text and assembled and len(skeleton) == 3:
+        a = _strip_skeleton(text, skeleton)
+        b = _strip_skeleton(assembled, skeleton)
+        if a and b:
+            sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+            blocks = [blk.size for blk in sm.get_matching_blocks() if blk.size >= 6]
+            cov = sum(blocks) / len(b)
+            if cov > 0.50:
+                fails.append(f"B4 去掉骨架后，装配段仍有 {cov:.0%} 逐字来自组件原文（>50%）：没有换题干细节")
+            if blocks and max(blocks) > 20:
+                fails.append(f"B4 装配段与组件原文最长连续相同 {max(blocks)} 字（>20）：整句照搬")
+    overlap, need = _question_overlap(str(demo.get("question", "")), text, assembled)
+    if need and len(overlap) < need:
+        fails.append(f"B4 装配段没有回流题干独有的具体对象（题干独有二字片段命中 {len(overlap)}/{need}），没有落到这道题")
+
+    # B5 篇幅红线：一期只留干货
+    fields = {"why": why, "trigger": trigger, "text": text, "assembled": assembled,
+              "note": note, "recap": recap}
+    for k, limit in (("cover_title", 24), ("cover_line2", 24)):
+        n = _cn_len(d.get(k, ""))
+        if n > limit:
+            fails.append(f"B5 {k} 共 {n} 字，超上限 {limit} 字（封面只放一句钩子）")
+    for k, v in fields.items():
+        n = _cn_len(v)
+        if n > BREAKTHROUGH_MAX[k]:
+            fails.append(f"B5 {k} 共 {n} 字，超上限 {BREAKTHROUGH_MAX[k]} 字（先删重复，再留判断）")
+        if k in BREAKTHROUGH_MIN and n < BREAKTHROUGH_MIN[k]:
+            fails.append(f"B5 {k} 只有 {n} 字，不足 {BREAKTHROUGH_MIN[k]} 字（组件/装配不能是一句口号）")
+    total = sum(_cn_len(v) for v in fields.values())
+    if total > BREAKTHROUGH_TOTAL_MAX:
+        fails.append(f"B5 六段正文合计 {total} 字，超总上限 {BREAKTHROUGH_TOTAL_MAX} 字（参考帖的毛病就是太长）")
+
+    # B6 注水标语
+    check_text = "。".join([trigger, text, assembled, note, recap])
+    for w in (*BANNED, *BT_SLOGANS):
+        if w in check_text:
+            fails.append(f"B6 命中注水标语「{w}」")
+
+    # 节奏只提示，不阻断
+    sents = sentences(check_text)
+    if sents:
+        avg = sum(len(s) for s in sents) / len(sents)
+        mx = max(len(s) for s in sents)
+        short_ratio = sum(1 for s in sents if len(s) <= 12) / len(sents)
+        if avg > 32:
+            warns.append(f"节奏 平均句长 {avg:.1f} 字（建议 ≤32）")
+        if mx > 55:
+            warns.append(f"节奏 最长句 {mx} 字（建议 ≤55）")
+        if short_ratio < 0.15:
+            warns.append(f"节奏 短句占比 {short_ratio:.0%}（建议 ≥15%，长短交替）")
+    return fails, warns
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="内容反程序化门禁")
-    ap.add_argument("--mode", choices=["answer", "tips"], required=True)
+    ap.add_argument("--mode", choices=["answer", "tips", "breakthrough"], required=True)
     ap.add_argument("--final", required=True)
     args = ap.parse_args(argv)
     d = json.loads(open(args.final, encoding="utf-8").read())
-    fails, warns = check_answer(d) if args.mode == "answer" else check_tips(d)
+    if args.mode == "answer":
+        fails, warns = check_answer(d)
+    elif args.mode == "breakthrough":
+        fails, warns = check_breakthrough(d)
+    else:
+        fails, warns = check_tips(d)
     for w in warns:
         print(f"[WARN] {w}")
     for f in fails:

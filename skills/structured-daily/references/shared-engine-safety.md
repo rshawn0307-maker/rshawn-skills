@@ -1,8 +1,8 @@
 # 引擎安全机制（shared-engine-safety）
 
-> **产线切换注（2026-11-20 → 2026-11-22 v3 → 2026-11-25 v4 双模式）：引擎归档。** docx 引擎 `fill_answer_post.py` 与 v3 七卡引擎 `render_answer_cards.py` 均归档保留、不再执行；**现行产线为 skill 内 `scripts/render_cards.py`**（v4：PIL 直出 5–8 张 1080×1440 PNG + 笔记文案.md；`--mode tips|answer`；字体缺失 FAIL、outdir 越界 FAIL、尺寸异常 FAIL，渲染成功才追加 progress done）。**视觉契约（色板/字号梯/页型/反模式）以 `references/DESIGN.md` 为唯一事实源**，引擎常量与它必须同表。以下旧章节保留作归档参考与回溯。
+> **产线切换注（2026-11-20 → 2026-11-22 v3 → 2026-11-25 v4 双模式 → 2026-12-31 v5 三模式）：引擎归档。** docx 引擎 `fill_answer_post.py` 与 v3 七卡引擎 `render_answer_cards.py` 均归档保留、不再执行；**现行产线为 skill 内 `scripts/render_cards.py`**（v5：PIL 直出 1080×1440 PNG + 笔记文案.md；`--mode breakthrough|tips|answer`，breakthrough 固定 5 张、渲染成功写 `progress_breakthrough.json`；字体缺失 FAIL、outdir 越界 FAIL、尺寸异常 FAIL）。**视觉契约（色板/字号梯/页型/反模式）以 `references/DESIGN.md` 为唯一事实源**，引擎常量与它必须同表。以下旧章节保留作归档参考与回溯。
 
-## 现行图片产线安全机制（render_cards.py v4）
+## 现行图片产线安全机制（render_cards.py v5）
 
 1. **资产闸门**：Songti SC（`/System/Library/Fonts/Supplemental/Songti.ttc`）与 SourceHanSansSC-Bold 缺失时 `ImageFont.truetype` 直接报错退出，不静默降级；品牌 logo 缺失时页眉画红圆替代（可接受降级，不阻断出图）。
 2. **只折行不截断**：`wrap_text` 按实际字号逐 token 测宽；行首避头标点、行尾不悬挂开引号；ASCII 数字/英文串作为整体 token 不内部断开。
@@ -11,7 +11,7 @@
 5. **残留清理**：落盘前删除 outdir 内旧 PNG，保证一期内聚。
 6. **写入边界**：传 `--project-root` 时校验 outdir 必须位于 `<project-root>/图片输出/`，越界 `[FAIL]` exit 1。
 7. **尺寸校验**：每张图落盘前断言 1080×1440，异常即 `[FAIL]` exit 1。
-8. **期号进度**：`--mode answer --period-id <id>` 且渲染成功后，幂等追加到 `图片输出/progress_answer.json` 的 `done`；未提供或 tips 模式不写。
+8. **期号进度**：`--mode answer --period-id <id>` 且渲染成功后，幂等追加到 `图片输出/progress_answer.json` 的 `done`；`--mode breakthrough --period-id <id>` 同样追加到 `progress_breakthrough.json`（issue 去空格归一）；未提供或 tips 模式不写。breakthrough 另要求 5 张固定页、`review_breakthrough.json` 通过、字段红线由 check_voice 内置执行。
 9. **真题前缀门禁**：`source` 含「真题」而 `title_prefix` 不含「历年考题」→ `validate` `[FAIL]` exit 1。
 
 ## 归档：docx 引擎（fill_answer_post.py）安全机制

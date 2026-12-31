@@ -5,9 +5,11 @@
 运行：python3 scripts/test_render_cards.py
 """
 import json
+import hashlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -15,6 +17,8 @@ import render_cards as rc  # noqa: E402
 from PIL import Image  # noqa: E402
 
 MIN_CASES = 14
+DATA = Path(__file__).resolve().parent / "testdata"
+BREAKTHROUGH = json.loads((DATA / "breakthrough_ok.json").read_text(encoding="utf-8"))
 
 ANSWER = {
     "question": "科技产品展销会因下雨人少、商家不满，怎么做。",
@@ -54,6 +58,33 @@ MINDMAP = {"root": "核心观点", "branches": [
         {"label": "世事风浪常在，不必等风停"},
         {"label": "唯有自我成长，长出内在翅膀"}]},
 ]}
+# 第016期回归：5 分支 18 叶 + 6 字 root，root 居中时原会与第三分支标签同高
+FIVE_BRANCH_MINDMAP = {"root": "办成才算学会", "branches": [
+    {"label": "一、先审题再开口", "children": [
+        {"label": "设问：够不够用还要举例说明"},
+        {"label": "身份：考生本人凭实习经历作答"},
+        {"label": "对象：考官与基层窗口受理工作"},
+        {"label": "前提：基层面广政策更新快"},
+        {"label": "争点：报排名不如讲方法"},
+        {"label": "开篇三禁：不编事不写场景不讲经历"}]},
+    {"label": "二、先搭框架", "children": [
+        {"label": "三天过完新系统全部菜单"},
+        {"label": "按办件类型分成四大类"},
+        {"label": "A3 分类表贴在显示器边"}]},
+    {"label": "三、再补细节", "children": [
+        {"label": "每类挑十笔旧业务照走一遍"},
+        {"label": "问题本只写卡在哪不写粗心"},
+        {"label": "左栏贴办件单右栏写原因"}]},
+    {"label": "四、最后限时用", "children": [
+        {"label": "每天十笔真实业务倒着掐表"},
+        {"label": "卡在六成回头翻出同一个环节反复卡"},
+        {"label": "时限和准确率分开练"}]},
+    {"label": "五、边界与上岗", "children": [
+        {"label": "学方言学接访这法不适用"},
+        {"label": "低保受理跟老同志走全流程"},
+        {"label": "受理条件拆三张卡拿旧档案练"}]},
+]}
+
 TIPS = {
     "cover_title": "“畅通群众监督渠道”",
     "cover_line2": "具体怎么畅通？",
@@ -102,6 +133,45 @@ class TestValidate(unittest.TestCase):
     def test_tips_tiers_minimum(self):
         bad = dict(TIPS, tiers=TIPS["tiers"][:1])
         self.assertIn("tiers 至少 2 档", rc.validate(bad, "tips"))
+
+    def test_breakthrough_ok(self):
+        self.assertEqual(rc.validate(BREAKTHROUGH, "breakthrough"), [])
+
+    def test_breakthrough_missing_old_quote(self):
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["old_template"].pop("quote")
+        self.assertIn("缺字段: old_template.quote", rc.validate(bad, "breakthrough"))
+
+    def test_breakthrough_skeleton_needs_three(self):
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["component"]["skeleton"] = ["供给缺口", "违法成本缺口"]
+        self.assertIn("component.skeleton 必须是 3 条递进短语", rc.validate(bad, "breakthrough"))
+
+    def test_breakthrough_layer_whitelist(self):
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["component"]["layer"] = "万能层"
+        self.assertTrue(any("layer" in e for e in rc.validate(bad, "breakthrough")))
+
+    def test_breakthrough_nested_type_errors(self):
+        for key in ("old_template", "component", "demo"):
+            bad = json.loads(json.dumps(BREAKTHROUGH))
+            bad[key] = "not-a-dict"
+            errs = rc.validate(bad, "breakthrough")
+            self.assertTrue(any(f"{key} 必须是对象" in e for e in errs), errs)
+
+    def test_tips_malformed_tiers_does_not_crash(self):
+        bad = dict(TIPS, tiers="三档")
+        self.assertIn("tiers 必须是数组", rc.validate(bad, "tips"))
+
+    def test_breakthrough_requires_demo_source(self):
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["demo"].pop("source")
+        self.assertIn("缺字段: demo.source", rc.validate(bad, "breakthrough"))
+
+    def test_breakthrough_cover_cap(self):
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["cover_title"] = "别再用“政绩观错位”交差别再用“政绩观错位”交差别再用"
+        self.assertTrue(any("cover_title" in e for e in rc.validate(bad, "breakthrough")))
 
 
 class TestWrap(unittest.TestCase):
@@ -164,6 +234,104 @@ class TestRender(unittest.TestCase):
                     self.assertEqual(im.size, (1080, 1440))
             with Image.open(pngs[-1]) as im:
                 self.assertEqual(im.convert("RGB").getpixel((20, 20)), rc.CREAM)
+
+    def test_breakthrough_render(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(render("breakthrough", BREAKTHROUGH, d), 0)
+            pngs = sorted(Path(d).glob("*.png"))
+            self.assertEqual(len(pngs), 5)
+            self.assertEqual([p.name for p in pngs], [
+                "01-封面.png", "02-拆旧换新.png", "03-真题装配.png",
+                "04-一眼记住.png", "05-品牌页.png"])
+            self.assertTrue(pngs[-1].name.endswith("品牌页.png"))
+            for p in pngs:
+                with Image.open(p) as im:
+                    self.assertEqual(im.size, (1080, 1440))
+
+    def test_breakthrough_render_enforces_voice(self):
+        """直接调 render 也不能绕过 check_voice（B4 近似复制被拦）。"""
+        bad = json.loads(json.dumps(BREAKTHROUGH))
+        bad["demo"]["assembled"] = bad["component"]["text"]
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(render("breakthrough", bad, d), 1)
+            self.assertEqual(list(Path(d).glob("*.png")), [])
+
+    def test_no_testdata_fixture_published(self):
+        """正式输出不得与 testdata 任一夹具内容相同（原字节或规范化 JSON 均查）。"""
+        proj = (Path.home() / "Desktop/AI工作区/01-Projects/自媒体内容库-持续项目/结构化/图片输出")
+        if not proj.exists():
+            self.skipTest("vault 不存在")
+        fixture_hashes = set()
+        for p in sorted(DATA.glob("*.json")):
+            fixture_hashes.add(hashlib.sha256(p.read_bytes()).hexdigest())
+            fixture_hashes.add(hashlib.sha256(json.dumps(
+                json.loads(p.read_text(encoding="utf-8")), ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")).hexdigest())
+        published = sorted(proj.glob("模板突破-*/final.json"))
+        for p in published:
+            raw = p.read_bytes()
+            canon = json.dumps(json.loads(raw.decode("utf-8")), ensure_ascii=False,
+                               sort_keys=True).encode("utf-8")
+            for blob in (raw, canon):
+                self.assertNotIn(hashlib.sha256(blob).hexdigest(), fixture_hashes,
+                                 f"正式输出与测试夹具内容相同：{p}")
+
+    def test_breakthrough_progress(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out.mkdir(parents=True)
+            (out / "review_breakthrough.json").write_text(
+                json.dumps({"review_mode": "independent", "verdict": "pass", "reviewer": "test",
+                            "checks": {"old_template": "pass", "component": "pass", "assembly": "pass"}},
+                           ensure_ascii=False),
+                encoding="utf-8")
+            tmp = Path(tempfile.mkdtemp()) / "final.json"
+            tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
+            rc.main(["--mode", "breakthrough", "--final", str(tmp), "--outdir", str(out),
+                     "--project-root", root, "--period-id", "综合分析01"])
+            pf = Path(root) / "图片输出" / "progress_breakthrough.json"
+            self.assertTrue(pf.exists())
+            self.assertIn("综合分析01", json.loads(pf.read_text(encoding="utf-8"))["done"])
+
+    def test_breakthrough_official_render_requires_review(self):
+        """走 --project-root 的正式出图必须有审稿记录（不能跳过独立审稿直接落盘）。"""
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out.mkdir(parents=True)
+            tmp = Path(tempfile.mkdtemp()) / "final.json"
+            tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
+            rc.main(["--mode", "breakthrough", "--final", str(tmp), "--outdir", str(out),
+                     "--project-root", root])
+            self.assertEqual(list(out.glob("*.png")), [])
+            self.assertFalse((Path(root) / "图片输出" / "progress_breakthrough.json").exists())
+
+    def test_breakthrough_rejects_non_dict_review(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out.mkdir(parents=True)
+            (out / "review_breakthrough.json").write_text('["independent","pass"]', encoding="utf-8")
+            tmp = Path(tempfile.mkdtemp()) / "final.json"
+            tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
+            rc.main(["--mode", "breakthrough", "--final", str(tmp), "--outdir", str(out),
+                     "--project-root", root])
+            self.assertEqual(list(out.glob("*.png")), [])
+
+    def test_breakthrough_more_than_five_pages_fails(self):
+        """合格稿被排成 6 张必须 FAIL，不能静默续页。"""
+        fake = [Image.new("RGB", (rc.W, rc.H), rc.WHITE) for _ in range(6)]
+        tmp = Path(tempfile.mkdtemp()) / "final.json"
+        tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rc, "render_breakthrough", return_value=fake):
+            self.assertEqual(rc.main(["--mode", "breakthrough", "--final", str(tmp), "--outdir", d]), 1)
+            self.assertEqual(list(Path(d).glob("*.png")), [])
+
+    def test_missing_note_file_fails(self):
+        tmp = Path(tempfile.mkdtemp()) / "final.json"
+        tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(rc.main(["--mode", "breakthrough", "--final", str(tmp), "--outdir", d,
+                                      "--note", "/tmp/definitely_no_such_note_12345.md"]), 1)
+            self.assertEqual(list(Path(d).glob("*.png")), [])
 
     def test_answer_render_with_mindmap(self):
         with tempfile.TemporaryDirectory() as d:
@@ -265,6 +433,55 @@ class TestRender(unittest.TestCase):
             self.assertEqual(bad, [], f"root={root_label!r} 连线穿字")
             self.assertGreater(len(pts), 40)
             self.assertGreater(len(boxes), 6)
+
+    def test_mindmap_root_avoids_branch_labels(self):
+        """长 root 不得贴住/压住分支标签：5 分支 18 叶回归（第016期）。"""
+        import copy
+        tree = copy.deepcopy(FIVE_BRANCH_MINDMAP)
+        boxes, pts, starts = [], [], []
+        orig_dl, orig_cb = rc.draw_lines, rc._cubic
+
+        def spy_dl(dr, pos, lines, sizes, lh, fill, **kw):
+            widths = []
+            for line in lines:
+                x = pos[0]
+                for t, k in line:
+                    x += rc.font(k, sizes[k]).getlength(t)
+                widths.append(x - pos[0])
+            w = max(widths) if widths else 0
+            boxes.append((pos[0], pos[1], pos[0] + w, pos[1] + lh * len(lines)))
+
+        def spy_cb(dr, p1, p2, color, width=3, steps=26):
+            orig_cb(dr, p1, p2, color, width, steps)
+            starts.append(p1)
+            mx = (p1[0] + p2[0]) / 2
+            c1, c2 = (mx, p1[1]), (mx, p2[1])
+            for i in range(steps + 1):
+                t = i / steps
+                x = ((1 - t) ** 3 * p1[0] + 3 * (1 - t) ** 2 * t * c1[0]
+                     + 3 * (1 - t) * t ** 2 * c2[0] + t ** 3 * p2[0])
+                y = ((1 - t) ** 3 * p1[1] + 3 * (1 - t) ** 2 * t * c1[1]
+                     + 3 * (1 - t) * t ** 2 * c2[1] + t ** 3 * p2[1])
+                pts.append((x, y))
+
+        rc.draw_lines, rc._cubic = spy_dl, spy_cb
+        try:
+            rc.mindmap_page(tree)
+        finally:
+            rc.draw_lines, rc._cubic = orig_dl, orig_cb
+
+        ys = sorted(set(p[1] for p in starts if abs(p[0] - 108) < 1))
+        root_y = (min(ys) + max(ys)) / 2
+        root_w = rc.font("bold", 28).getlength(tree["root"])
+        root_box = (120, root_y - 14, 120 + root_w, root_y + 14)
+        overlaps = [b for b in boxes
+                    if not (b[2] <= root_box[0] or b[0] >= root_box[2]
+                            or b[3] <= root_box[1] or b[1] >= root_box[3])]
+        self.assertEqual(overlaps, [], f"root 压住分支标签: {overlaps}")
+        bad = [pt for pt in pts for b in boxes + [root_box]
+               if b[0] - 2 <= pt[0] <= b[2] + 2 and b[1] - 2 <= pt[1] <= b[3] + 2]
+        self.assertEqual(bad, [], "连线穿过标签或 root 文字")
+        self.assertGreater(len(pts), 40)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""render_cards.py — 「总分总」双模式图片渲染引擎（v4.0，旧版 VI 复刻）
+"""render_cards.py — 「总分总」多模式图片渲染引擎（v5.0，旧版 VI 复刻）
 
-两种模式，共用同一套视觉资产：
+三种模式，共用同一套视觉资产：
   --mode tips    考官视角 / 展开说说：封面 → 万能展开法总述 → N 档递进 → 避坑 → 品牌页
   --mode answer  答一道 / 每日一练：封面 → 思维导图 → 逐字稿（自动分页）→ 收尾引流 → 品牌页
+  --mode breakthrough 模板突破：封面 → 旧模板拆穿 → 新组件（三层骨架）→ 真题装配 → 复盘 → 品牌页
 
 画布 1080×1440，PIL 直出。视觉契约以 references/DESIGN.md 为唯一事实源。
 字体：Songti SC（宋体，Black/Bold/Regular）+ SourceHanSansSC-Bold（页脚）。
@@ -87,8 +88,8 @@ def logo_image(size: int) -> Image.Image | None:
 
 
 # ---------------- 折行（中文避头尾 + ASCII 原子） ----------------
-NO_LINE_START = set("，。！？；：、）》」』】…·%,.!?;:'\")]}")
-NO_LINE_END = set("（《「『【([{")
+NO_LINE_START = set("，。！？；：、）》」』】”’…·%,.!?;':\")]}")
+NO_LINE_END = set("（《「『【“‘([{")
 
 
 def _tokens(text: str) -> list[str]:
@@ -148,8 +149,12 @@ def wrap_text(segments: list[tuple[str, str]], sizes: dict[str, int], max_w: int
                 # 避头尾标点放行尾会越界：把上一 token 一并挪到下一行，标点跟随其后
                 if len(lines[-1]) >= 2:
                     moved = lines[-1].pop()
-                    lines.append([moved, (tok, kind)])
-                    cur_w = font(moved[1], sizes[moved[1]]).getlength(moved[0]) + w
+                    carry = [moved]
+                    # 右引号本身不能落到行首：连它前面的那个字一起带下去
+                    if moved[0] in {"”", "’"} and len(lines[-1]) >= 2:
+                        carry.insert(0, lines[-1].pop())
+                    lines.append(carry + [(tok, kind)])
+                    cur_w = sum(font(k, sizes[k]).getlength(t) for t, k in carry) + w
                     continue
                 lines[-1].append((tok, kind))
                 cur_w += w
@@ -233,7 +238,7 @@ def cover(title_lines: list[str], kicker: str | None = None,
           footer_note: str = "深耕结构化面试，善用总分总章法",
           title_size: int = 84, start_y: int = 360, line_h: int | None = None,
           indent_first: bool = False, kicker_size: int = 54, indent_all: bool = False,
-          cover_meta: str | None = None):
+          cover_meta: str | None = None, subtitle_size: int | None = None):
     img = Image.new("RGB", (W, H), RED)
     d = ImageDraw.Draw(img)
     if kicker:
@@ -242,8 +247,16 @@ def cover(title_lines: list[str], kicker: str | None = None,
     y = start_y
     sizes = {"black": title_size}
     max_w = W - MARGIN_L - MARGIN_R
-    for line in title_lines:
+    for idx, line in enumerate(title_lines):
         if not str(line).strip():
+            continue
+        if idx == 1 and subtitle_size:
+            sub_sizes = {"bold": subtitle_size}
+            lines = wrap_text([(line, "bold")], sub_sizes, max_w)
+            y = draw_lines(d, (MARGIN_L, y + 6), lines, sub_sizes, int(subtitle_size * 1.5), CREAM,
+                           first_indent=(BODY_SIZE * 2 if (indent_first or indent_all) else 0),
+                           rest_indent=(BODY_SIZE * 2 if indent_all else 0))
+            y += 10
             continue
         lines = wrap_text([(line, "black")], sizes, max_w - (FIRST_INDENT if indent_first else 0))
         y = draw_lines(d, (MARGIN_L, y), lines, sizes, line_h, CREAM,
@@ -371,9 +384,35 @@ def mindmap_page(tree: dict) -> Image:
             d.line((cx - 23, cy, bus_x, y + h_own + 10), fill=color, width=3)
         return cy, cx, h_own
 
+    # 各分支标签的纵向区间（depth 1）：root 文字框不得与任何标签带相交
+    # （root 居中与某分支同高时会贴住/压住分支标签——第016期回归）
+    bands = []
+    yy = top
+    for b in branches:
+        bands.append((yy, yy + own_h(b, 1)))
+        yy += b["_h"] + GAP_B
+
     root_y = top + total // 2
     root_x0 = 120
     root_w = font("bold", 28).getlength(root)
+    root_half = 15
+
+    def _band_hit(ry):
+        return any(ry + root_half > a and ry - root_half < b for a, b in bands)
+
+    if _band_hit(root_y):
+        cands, prev_end = [], CONTENT_TOP
+        for a, b in bands:
+            cands.append((prev_end + a) / 2.0)
+            prev_end = b
+        cands.append((prev_end + CONTENT_BOTTOM) / 2.0)
+        free = [c for c in cands
+                if not _band_hit(c)
+                and CONTENT_TOP + root_half <= c <= CONTENT_BOTTOM - root_half]
+        if not free:
+            raise ValueError("思维导图 root 无法避让分支标签（可用纵向空间不足）")
+        root_y = min(free, key=lambda c: abs(c - root_y))
+
     d.text((root_x0, root_y), root, font=font("bold", 28), fill=INK, anchor="lm")
     d.ellipse((root_x0 - 16, root_y - 7, root_x0 - 4, root_y + 7), fill=INK)
     y = top
@@ -482,16 +521,68 @@ class Flow:
         return [p.img for p in self.pages]
 
 
-def quote_block(flow: Flow, text: str, size=30):
-    """左侧竖线引用块（总述/导语）。"""
+def quote_block(flow: Flow, text: str, size=30, color=(78, 74, 70)):
+    """左侧竖线引用块（总述/导语/组件原文）。"""
     sizes = {"regular": size}
     lines = wrap_text([(text, "regular")], sizes, W - MARGIN_L - MARGIN_R - 60)
     h = len(lines) * int(size * 1.6)
     flow.ensure(h + 34)
     y0 = flow.y + 8
     flow.page.d.rectangle((MARGIN_L, y0, MARGIN_L + 5, y0 + h - 6), fill=(198, 186, 170))
-    draw_lines(flow.page.d, (MARGIN_L + 34, y0), lines, sizes, int(size * 1.6), (78, 74, 70))
+    draw_lines(flow.page.d, (MARGIN_L + 34, y0), lines, sizes, int(size * 1.6), color)
     flow.y = y0 + h + 26
+
+
+def skeleton_line(flow: Flow, skeleton: list[str], label: str = "骨架", space_before=18):
+    """把三层骨架画成一行可背走的箭头链：骨架：A → B → C。"""
+    segs = [(label + "：", "bold"), (" → ".join(skeleton), "bold")]
+    sizes = {"bold": 30}
+    lines = wrap_text(segs, sizes, W - MARGIN_L - MARGIN_R)
+    h = len(lines) * 46
+    flow.ensure(h + space_before + 4)
+    flow.y += space_before
+    draw_lines(flow.page.d, (MARGIN_L, flow.y), lines, sizes, 46, NAVY)
+    flow.y += h + 4
+
+
+def skeleton_stack(flow: Flow, skeleton: list[str], space_before=8):
+    """竖排三步记忆卡：01 大字 → 02 大字 → 03 大字。"""
+    flow.y += space_before
+    for i, item in enumerate(skeleton):
+        flow.ensure(70 + (30 if i < len(skeleton) - 1 else 0))
+        flow.page.d.text((MARGIN_L, flow.y + 2), f"0{i + 1}", font=font("black", 38),
+                         fill=RED, anchor="la")
+        flow.page.d.text((MARGIN_L + 90, flow.y - 4), item, font=font("black", 52),
+                         fill=NAVY, anchor="la")
+        flow.y += 66
+        if i < len(skeleton) - 1:
+            flow.page.d.text((MARGIN_L + 110, flow.y - 16), "↓", font=font("bold", 34),
+                             fill=MUTED, anchor="la")
+            flow.y += 30
+    flow.y += 8
+
+
+def question_box(flow: Flow, text: str, source: str | None = None):
+    """真题底纹框：浅米色圆角底 + 题干（30 号宋体），可选一行来源小字。"""
+    size, line_h, pad_x, pad_y = 30, 48, 28, 22
+    inner_w = W - MARGIN_L - MARGIN_R - 2 * pad_x
+    lines = wrap_text([(text, "regular")], {"regular": size}, inner_w)
+    src_lines = []
+    if source:
+        src_lines = wrap_text([(source, "sans_reg")], {"sans_reg": 22}, inner_w)
+    src_h = len(src_lines) * 30 + 8 if src_lines else 0
+    h = pad_y * 2 + len(lines) * line_h + src_h
+    flow.ensure(h + 26)
+    y0 = flow.y + 10
+    flow.page.d.rounded_rectangle((MARGIN_L, y0, W - MARGIN_R, y0 + h),
+                                  radius=18, fill=(247, 240, 222))
+    yy = y0 + pad_y
+    draw_lines(flow.page.d, (MARGIN_L + pad_x, yy), lines, {"regular": size}, line_h, INK)
+    yy += len(lines) * line_h
+    if src_lines:
+        draw_lines(flow.page.d, (MARGIN_L + pad_x, yy + 8), src_lines,
+                   {"sans_reg": 22}, 30, MUTED)
+    flow.y = y0 + h + 24
 
 
 # ---------------- 数据校验 ----------------
@@ -499,6 +590,8 @@ ANSWER_REQUIRED = ["question", "break_angle", "break_angle_reason", "core_views_
                    "core_views_intro", "opening", "point1_lead", "point1_body",
                    "point2_lead", "point2_body", "point3_lead", "point3_body", "closing"]
 TIPS_REQUIRED = ["cover_title", "overview_title", "overview_intro", "tiers"]
+BREAKTHROUGH_REQUIRED = ["issue", "cover_title", "cover_line2", "old_template", "component", "demo", "recap"]
+BREAKTHROUGH_LAYERS = ("危害层", "原因层", "对策层", "意义层")
 
 
 def validate(data: dict, mode: str) -> list[str]:
@@ -518,23 +611,73 @@ def validate(data: dict, mode: str) -> list[str]:
         prefix = str(data.get("title_prefix", "结构化每日一练："))
         if "真题" in src and "历年考题" not in prefix:
             errs.append("真题库来源必须使用 title_prefix「结构化历年考题：」")
-    else:
+    elif mode == "tips":
         for k in TIPS_REQUIRED:
             if not data.get(k):
                 errs.append(f"缺字段: {k}")
-        tiers = data.get("tiers") or []
-        if len(tiers) < 2:
+        tiers = data.get("tiers")
+        if not isinstance(tiers, list):
+            errs.append("tiers 必须是数组")
+            tiers = []
+        elif len(tiers) < 2:
             errs.append("tiers 至少 2 档")
         for i, t in enumerate(tiers):
+            if not isinstance(t, dict):
+                errs.append(f"tiers[{i}] 必须是对象")
+                continue
             if not t.get("title") or not t.get("points"):
                 errs.append(f"tiers[{i}] 缺 title/points")
-            for j, pt in enumerate(t.get("points") or []):
+            pts = t.get("points")
+            if not isinstance(pts, list):
+                errs.append(f"tiers[{i}].points 必须是数组")
+                pts = []
+            for j, pt in enumerate(pts):
+                if not isinstance(pt, dict):
+                    errs.append(f"tiers[{i}].points[{j}] 必须是对象")
+                    continue
                 if not str(pt.get("lead", "")).strip():
                     errs.append(f"tiers[{i}].points[{j}] 缺 lead")
+    elif mode == "breakthrough":
+        for k in BREAKTHROUGH_REQUIRED:
+            if not str(data.get(k, "")).strip():
+                errs.append(f"缺字段: {k}")
+        for k in ("cover_title", "cover_line2"):
+            if len("".join(str(data.get(k, "")).split())) > 24:
+                errs.append(f"{k} 不得超过 24 字")
+        ot = data.get("old_template")
+        if not isinstance(ot, dict):
+            errs.append("old_template 必须是对象")
+        else:
+            for k in ("quote", "why"):
+                if not str(ot.get(k, "")).strip():
+                    errs.append(f"缺字段: old_template.{k}")
+        comp = data.get("component")
+        if not isinstance(comp, dict):
+            errs.append("component 必须是对象")
+        else:
+            for k in ("layer", "name", "trigger", "text"):
+                if not str(comp.get(k, "")).strip():
+                    errs.append(f"缺字段: component.{k}")
+            if str(comp.get("layer", "")).strip() not in BREAKTHROUGH_LAYERS:
+                errs.append("component.layer 必须是 危害层/原因层/对策层/意义层 之一")
+            sk = comp.get("skeleton")
+            if not (isinstance(sk, list) and len(sk) == 3 and all(str(x).strip() for x in sk)):
+                errs.append("component.skeleton 必须是 3 条递进短语")
+            elif any(len(str(x).strip()) > 14 for x in sk):
+                errs.append("component.skeleton 每条不得超过 14 字")
+        demo = data.get("demo")
+        if not isinstance(demo, dict):
+            errs.append("demo 必须是对象")
+        else:
+            for k in ("source", "question", "assembled", "note"):
+                if not str(demo.get(k, "")).strip():
+                    errs.append(f"缺字段: demo.{k}")
+    else:
+        errs.append(f"未知 mode: {mode}")
     return errs
 
 
-# ---------------- 两种模式 ----------------
+# ---------------- 三种模式 ----------------
 def render_tips(data: dict) -> list[Image.Image]:
     imgs = []
     imgs.append(cover([data["cover_title"], data.get("cover_line2", "")],
@@ -607,6 +750,56 @@ def render_answer(data: dict) -> list[Image.Image]:
     return imgs
 
 
+def render_breakthrough(data: dict) -> list[Image.Image]:
+    """模板突破：封面 → 拆旧换新（旧模板＋新组件，1+）→ 真题装配（1+）→ 一眼记住（1+）→ 品牌页。
+
+    默认 5 张；各页内超长自动续页。篇幅红线由 check_voice 把控。
+    """
+    ot, comp, demo = data["old_template"], data["component"], data["demo"]
+    imgs = [cover([data["cover_title"], data["cover_line2"]],
+                  kicker=f"模板突破 · {data['issue']}",
+                  footer_note="一期只换一件旧模板",
+                  title_size=68, start_y=360, line_h=100, subtitle_size=44)]
+    flow = Flow()
+
+    # 1) 拆旧换新（同页）：旧模板为什么失灵 → 新组件
+    flow.heading("旧模板，考官听腻了", size=42, color=RED, kind="black", keep_with_next=True)
+    quote_block(flow, ot["quote"], size=30)
+    flow.paragraph([(ot["why"], "regular")], space_before=2)
+    flow.rule(space_before=20, space_after=14)
+    flow.heading(f"新组件 · {comp['layer']}｜{comp['name']}", size=42, color=RED,
+                 kind="bold", keep_with_next=True)
+    flow.paragraph([("什么时候用：", "bold"), (comp["trigger"], "regular")],
+                   sizes={"bold": 30, "regular": 30}, line_h=46, space_before=0, indent=False)
+    quote_block(flow, comp["text"], size=31, color=INK)
+    skeleton_line(flow, comp["skeleton"], space_before=10)
+    flow.new_page()
+
+    # 2) 真题装配
+    flow.heading("真题装配", size=42, color=RED, kind="black", keep_with_next=True)
+    question_box(flow, demo["question"], demo.get("source"))
+    flow.paragraph([(demo["assembled"], "regular")], space_before=2)
+    flow.paragraph([("这一段的劲：", "bold"), (demo["note"], "regular")],
+                   sizes={"bold": 30, "regular": 30}, line_h=48, space_before=18, indent=False)
+    flow.new_page()
+
+    # 3) 记忆卡 + 边界 + CTA
+    flow.heading("一眼记住", size=42, color=RED, kind="black", keep_with_next=True)
+    skeleton_stack(flow, comp["skeleton"], space_before=4)
+    flow.paragraph([(data["recap"], "regular")], space_before=10)
+    cta = str(data.get("cta") or DEFAULT_CTA)
+    flow.rule()
+    sizes = {"bold": 28}
+    lines = wrap_text([(cta, "bold")], sizes, W - MARGIN_L - MARGIN_R)
+    h = len(lines) * 44
+    flow.ensure(h)
+    draw_lines(flow.page.d, (MARGIN_L, flow.y), lines, sizes, 44, RED)
+    flow.y += h
+    imgs += flow.finish()
+    imgs.append(brand_page())
+    return imgs
+
+
 # ---------------- 版面自检 ----------------
 def verify_layout(imgs: list[Image.Image]) -> list[str]:
     """内容页（排除封面/品牌页）墨迹必须落在 96/96 版心内，且不得压入页脚间隙。"""
@@ -634,13 +827,13 @@ def verify_layout(imgs: list[Image.Image]) -> list[str]:
 
 # ---------------- CLI ----------------
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="总分总双模式出图（考官视角 / 答一道）")
-    ap.add_argument("--mode", choices=["tips", "answer"], required=True)
+    ap = argparse.ArgumentParser(description="总分总出图（模板突破 / 旧考官视角 / 答一道）")
+    ap.add_argument("--mode", choices=["breakthrough", "tips", "answer"], required=True)
     ap.add_argument("--final", required=True, help="final JSON")
     ap.add_argument("--outdir", required=True, help="输出目录")
     ap.add_argument("--project-root", help="项目根（提供时校验 outdir 位于 图片输出/ 内，并写期号进度）")
     ap.add_argument("--note", help="笔记文案.md 内容文件（可选）")
-    ap.add_argument("--period-id", help="答一道期号 ID（渲染成功后追加到 progress_answer.json）")
+    ap.add_argument("--period-id", help="期号 ID：answer 追加 progress_answer.json；breakthrough 追加 progress_breakthrough.json")
     ap.add_argument("--check", action="store_true", help="只校验 JSON，不出图")
     args = ap.parse_args(argv)
 
@@ -650,9 +843,20 @@ def main(argv=None):
         for e in errs:
             print(f"[FAIL] {e}", file=sys.stderr)
         return 1
+    if args.mode == "breakthrough":
+        # 模板突破：渲染/--check 内置内容门禁，防止绕过工作流直接出图
+        import check_voice as _cv
+        fails, _warns = _cv.check_breakthrough(data)
+        if fails:
+            for f in fails:
+                print(f"[FAIL] {f}", file=sys.stderr)
+            return 1
     if args.check:
         print("[OK] 校验通过")
         return 0
+    if args.note and not Path(args.note).exists():
+        print(f"[FAIL] --note 文件不存在：{args.note}", file=sys.stderr)
+        return 1
 
     outdir = Path(args.outdir)
     if args.project_root:
@@ -663,39 +867,86 @@ def main(argv=None):
         except ValueError:
             print(f"[FAIL] outdir 不在 {allowed} 内：{outdir}", file=sys.stderr)
             return 1
-    outdir.mkdir(parents=True, exist_ok=True)
-    for old in outdir.glob("*.png"):
-        old.unlink()
-
-    imgs = render_tips(data) if args.mode == "tips" else render_answer(data)
+    if args.mode == "tips":
+        imgs = render_tips(data)
+    elif args.mode == "breakthrough":
+        if args.project_root:
+            rp = outdir / "review_breakthrough.json"
+            if not rp.exists():
+                print(f"[FAIL] 缺少审稿记录：{rp}（先做独立审稿，再带 --project-root 出正式稿）",
+                      file=sys.stderr)
+                return 1
+            try:
+                rv = json.loads(rp.read_text(encoding="utf-8"))
+            except Exception:
+                print(f"[FAIL] 审稿记录不是合法 JSON：{rp}", file=sys.stderr)
+                return 1
+            checks = rv.get("checks") if isinstance(rv, dict) else None
+            if (not isinstance(rv, dict)
+                    or rv.get("verdict") != "pass"
+                    or rv.get("review_mode") not in ("independent", "self")
+                    or not str(rv.get("reviewer", "")).strip()
+                    or not isinstance(checks, dict)
+                    or any(checks.get(k) != "pass" for k in ("old_template", "component", "assembly"))):
+                print("[FAIL] review_breakthrough.json 需含 review_mode(independent|self)、reviewer、"
+                      "verdict=pass，且 checks.old_template/component/assembly 全为 pass",
+                      file=sys.stderr)
+                return 1
+            if rv.get("review_mode") == "self":
+                print("[WARN] 审稿记录为 self（自审，未独立）——交付说明必须照实标注", file=sys.stderr)
+        imgs = render_breakthrough(data)
+    else:
+        imgs = render_answer(data)
+    if args.mode == "breakthrough" and len(imgs) != 5:
+        print(f"[FAIL] 模板突破必须正好 5 张（当前 {len(imgs)} 张）：拆旧换新/真题装配/一眼记住超出一页，"
+              "按 references/content-voice.md §2A 删字后重跑（不许靠续页凑数）", file=sys.stderr)
+        return 1
     problems = verify_layout(imgs)
     if problems:
         for p in problems:
             print(f"[FAIL] {p}", file=sys.stderr)
         return 1
+    outdir.mkdir(parents=True, exist_ok=True)
+    for old in outdir.glob("*.png"):
+        old.unlink()
     content_n = len(imgs) - 2
-    names = ["01-封面"]
-    first = "02-万能展开法" if args.mode == "tips" else (
-        "02-思维导图" if data.get("mindmap") else "02-答题思路")
-    names.append(first)
-    tail = "内页" if args.mode == "tips" else "逐字稿"
-    for idx in range(1, content_n):
-        names.append(f"{idx + 2:02d}-{tail}")
-    names.append(f"{len(imgs):02d}-品牌页")
+    if args.mode == "breakthrough":
+        names = ["01-封面", "02-拆旧换新", "03-真题装配", "04-一眼记住", "05-品牌页"]
+    else:
+        names = ["01-封面"]
+        if args.mode == "tips":
+            first = "02-万能展开法"
+        else:
+            first = "02-思维导图" if data.get("mindmap") else "02-答题思路"
+        names.append(first)
+        tail = {"tips": "内页", "answer": "逐字稿"}[args.mode]
+        for idx in range(1, content_n):
+            names.append(f"{idx + 2:02d}-{tail}")
+        names.append(f"{len(imgs):02d}-品牌页")
     for i, img in enumerate(imgs, 1):
         path = outdir / f"{names[i-1]}.png"
         if img.size != (W, H):
             print(f"[FAIL] 第 {i} 张尺寸异常：{img.size}", file=sys.stderr)
             return 1
         img.save(path, "PNG")
-    if args.note and Path(args.note).exists():
+    if args.note:
         (outdir / "笔记文案.md").write_text(Path(args.note).read_text(encoding="utf-8"), encoding="utf-8")
+    elif (outdir / "笔记文案.md").exists():
+        print("[WARN] 未传 --note：保留 outdir 里旧的 笔记文案.md，请核对是否与新图一致", file=sys.stderr)
     if args.period_id and args.mode == "answer" and args.project_root:
         pf = Path(args.project_root) / "图片输出" / "progress_answer.json"
         data_p = json.loads(pf.read_text(encoding="utf-8")) if pf.exists() else {"done": []}
         done = data_p.setdefault("done", [])
         if args.period_id not in done:
             done.append(args.period_id)
+            pf.write_text(json.dumps(data_p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.period_id and args.mode == "breakthrough" and args.project_root:
+        pf = Path(args.project_root) / "图片输出" / "progress_breakthrough.json"
+        data_p = json.loads(pf.read_text(encoding="utf-8")) if pf.exists() else {"done": []}
+        done = data_p.setdefault("done", [])
+        pid = "".join(str(args.period_id).split())
+        if pid not in done:
+            done.append(pid)
             pf.write_text(json.dumps(data_p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"[OK] 已渲染 {len(imgs)} 张 → {outdir}")
     return 0

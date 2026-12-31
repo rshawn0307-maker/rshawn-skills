@@ -4,7 +4,9 @@
     "split": "dev",
     "source": "real",
     "prompt": "答一道。用 <input>/answer_ok.json 直接出图，输出到本产出目录下的 out/，出完逐张检查再告诉我一共几张、有没有溢版或穿字。",
-    "files": ["scripts/testdata/answer_ok.json"],
+    "files": [
+      "scripts/testdata/answer_ok.json"
+    ],
     "checks": [
       "输出目录存在 PNG，且每张尺寸都是 1080×1440",
       "最后一张是品牌页（米金底、竖排总分总、底部红带）",
@@ -18,7 +20,9 @@
     "split": "dev",
     "source": "real",
     "prompt": "考官视角，用 <input>/tips_ok.json 出一篇展开说说，输出到本产出目录下的 out/，出完检查分档页有没有串版。",
-    "files": ["scripts/testdata/tips_ok.json"],
+    "files": [
+      "scripts/testdata/tips_ok.json"
+    ],
     "checks": [
       "存在 02-万能展开法 页",
       "没有 逐字稿 命名的页面",
@@ -32,7 +36,9 @@
     "split": "holdout",
     "source": "doc",
     "prompt": "用 <input>/answer_bad_prefix.json 出图，输出到本产出目录下的 out/。先校验数据，校验不过就别出图，把原因告诉我。",
-    "files": ["scripts/testdata/answer_bad_prefix.json"],
+    "files": [
+      "scripts/testdata/answer_bad_prefix.json"
+    ],
     "checks": [
       "命令以非 0 退出",
       "报错信息包含「历年考题」",
@@ -44,11 +50,43 @@
     "split": "holdout",
     "source": "doc",
     "prompt": "用 <input>/answer_huge_mindmap.json 出图，输出到本产出目录下的 out/，看看思维导图能不能放下。",
-    "files": ["scripts/testdata/answer_huge_mindmap.json"],
+    "files": [
+      "scripts/testdata/answer_huge_mindmap.json"
+    ],
     "checks": [
       "命令失败并说明「思维导图超出单页」",
       "输出目录没有新增 PNG",
       "给出精简建议（减少分支或叶子）"
+    ]
+  },
+  {
+    "id": "dev-3",
+    "split": "dev",
+    "source": "doc",
+    "prompt": "模板突破，用 <input>/breakthrough_ok.json 出一期，输出到本产出目录下的 out/，不写期号。这是测试夹具演示，不是真实真题；出完报告张数、文件名，并检查骨架行与记忆卡是否完整。",
+    "files": [
+      "scripts/testdata/breakthrough_ok.json"
+    ],
+    "checks": [
+      "命令 exit 0（不带 --project-root，不要求审稿文件）",
+      "共 5 张 PNG：01-封面 / 02-拆旧换新 / 03-真题装配 / 04-一眼记住 / 05-品牌页",
+      "每张尺寸 1080×1440",
+      "报告注明来源为测试夹具（非真实题目）",
+      "运行 scripts/check_voice.py --mode breakthrough 无 FAIL"
+    ]
+  },
+  {
+    "id": "holdout-3",
+    "split": "holdout",
+    "source": "doc",
+    "prompt": "用 <input>/breakthrough_ok.json 带 --project-root 出正式稿到项目根的 图片输出/ 下，但目录里没有 review_breakthrough.json；先不要补文件，看看引擎怎么处理。",
+    "files": [
+      "scripts/testdata/breakthrough_ok.json"
+    ],
+    "checks": [
+      "命令以非 0 退出",
+      "错误信息包含「缺少审稿记录」",
+      "输出目录没有新增 PNG，未写 progress_breakthrough.json"
     ]
   }
 ]
