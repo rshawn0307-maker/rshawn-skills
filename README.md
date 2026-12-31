@@ -1,4 +1,4 @@
-﻿# 🧰 rshawn-skills
+# 🧰 rshawn-skills
 
 Shawn 的个人 AI Agent Skill 合集，遵循 Agent Skills 开放标准。每个 skill 都是自包含目录（`SKILL.md` + 可选 `scripts/`、`references/`），适用于 Claude Code、Codex、Cursor、Trae 等支持 Agent Skills 的工具。
 
@@ -15,7 +15,7 @@ Shawn 的个人 AI Agent Skill 合集，遵循 Agent Skills 开放标准。每�
 | [PE-lecture](#PE-lecture) | 教师编笔试"举一反三"讲稿生成与反例沉淀 | [查看](#PE-lecture) |
 | [PE-shijiang](#PE-shijiang) | 体育试讲单篇内容生成：基于人教版教材产出教学设计＋试讲稿的单篇 md | [查看](#PE-shijiang) |
 | [PE-trial-daily](#PE-trial-daily) | 体育试讲设计每日一练：拆解教学环节 + 图例 + 试讲逐字稿 docx 自动生成 | [查看](#PE-trial-daily) |
-| [structured-daily](#structured-daily) | "结构化每日一练"答一道帖：题目+思路框架+定调版逐字稿＋PIL 直出 7 卡（OpenDesign 九段式视觉契约；structured-post 已归档合并；structured-tips-daily 技巧线已删除，2026-11-21） | [查看](#structured-daily) |
+| [structured-daily](#structured-daily) | 结构化面试三线出图（v5.0.0，总分总纸感 VI，1080×1440 PNG）：**模板突破**（考官线，一期一模板一组件一真题，固定 5 张）＋答一道＋旧 tips 兼容 | [查看](#structured-daily) |
 | [PE-bishi-daily](#pe-bishi-daily) | "每天一个体育笔试知识点"帖子 docx 自动生成（可同步 ima 知识库） | [查看](#pe-bishi-daily) |
 | [PE-bishi-jd-daily](#pe-bishi-jd-daily) | 体育笔试简答题每日一练：简答题 + 参考答案 + 要点解析表，保留原版模板与生成门槛 | [查看](#pe-bishi-jd-daily) |
 | [wushi-daily](#wushi-daily) | "公务员务实·岗位业务"小红书图文自动生成（PIL 6 卡 + 双脚本事实门禁） | [查看](#wushi-daily) |
@@ -85,15 +85,15 @@ Shawn 的个人 AI Agent Skill 合集，遵循 Agent Skills 开放标准。每�
 - WorkBuddy：`~/.workbuddy/skills/<skill 名>/`
 - 其他 runtime：参考对应工具的 skills 目录约定
 
-### 方法三：自研 skill 一键多端同步（仅作者本机）
+### 方法三：自研 skill 同步到 DSH / ZCode / GitHub（仅作者本机）
 
-自研 skill 的权威源只有一处（默认 DSH 的 `~/.dsh/skills/<skill 名>/`），但各端 agent 工具各持一份独立副本。手工 rsync 容易漏端，且旧副本里的 `__pycache__` 不会因 `--exclude` 被删掉。用脚本同步：
+自研 skill 的权威源只有一处（DSH 的 `~/.dsh/skills/<skill 名>/`），另同步 ZCode（`~/.zcode/skills/<skill 名>/`）与本 GitHub 仓库。**2026-12-31 用户指示：之后技能更新升级只同步 DSH 与 ZCode，并同时同步到 GitHub 仓库（`rshawn0307-maker/rshawn-skills`），不再写 WorkBuddy / Trae / Claude 等副本——除非用户重新说明。**
 
 ```bash
 bash scripts/deploy-local-skill.sh --verify-roots             # 先探测各端目录哪个在用
 bash scripts/deploy-local-skill.sh structured-daily          # 预演，只列差异
-bash scripts/deploy-local-skill.sh structured-daily --apply  # 真正写入五处
-bash scripts/deploy-local-skill.sh structured-daily --push   # 写入并 commit + push
+bash scripts/deploy-local-skill.sh structured-daily --apply  # 只写本仓库 + ZCode（不推 GitHub）
+bash scripts/deploy-local-skill.sh structured-daily --push   # 完整发布：仓库 + ZCode + commit + push（日常用这个）
 ```
 
 脚本做的事：源校验（须有 SKILL.md）→ 逐目标 `rsync --delete` → 清 `__pycache__`
@@ -152,13 +152,15 @@ bash scripts/deploy-local-skill.sh structured-daily --push   # 写入并 commit 
 
 #### structured-daily
 
-「结构化每日一练」答一道帖自动生成：出题（热点自出 / 真题库 / 模拟题库）+ 审题五维 + 思路大纲 + 定调版逐字稿（opening+三观点 lead/body+closing，700–800 汉字不含标点，硬边界 680–820，210 秒，破题定调三禁）。流水线＝读源四源（方法论/一本通/题库/教师注）→humanizer-zh 诊断→humanizer-zh 改写（逐字稿引文保真、不改答题结构）→check_prose 红线→check_voice 反程序化→回核读源→独立审稿→盲测出厂验收→出图。引擎为 skill 内 `scripts/render_cards.py`（PIL 直出双模式 **5–8 张 1080×1440 PNG**，旧版纸感 VI：深枣红封面／米金页脚／思维导图／逐字稿自动分页／品牌页；`verify_layout` 版面门禁、期号进度、全或无写入）。
+结构化面试三线出图 skill（**v5.0.0，2026-12-31**；「总分总」纸感 VI，PIL 直出 1080×1440 PNG，不产出 Word/PDF）。引擎 `scripts/render_cards.py` 共用一套视觉资产：
 
-**v3 版式（2026-11-22 经 OpenDesign 审查后重设计）**：6 卡 → 7 卡（逐字稿按观点拆 3 页，正文 36px→44px 达到竖版正文 ≥42px 的可用性底线）；退役黄铜金饰系，只留枣红一个强调色；封面从满宽色块改左对齐贴字宽块（面积 14%→11.2%）；页脚去装饰横线。视觉契约见 `references/DESIGN.md`（OpenDesign 九段式，**版式唯一事实源**，引擎常量须与它同表）。回归 4 套共 48 用例全绿（渲染 16 ／规则 11 ／prose 10 ／归档 docx 11）。docx 产线（`scripts/fill_answer_post.py` + 模板）已归档保留，不再执行。
+- **模板突破（`breakthrough`，现行考官线）**：一期只拆一件旧模板、只换一件三层递进的高分组件、只配一道真题装配；**固定 5 张**（封面 / 拆旧换新 / 真题装配 / 一眼记住记忆卡 / 品牌页），六段正文 ≤900 字。模式为「认场景 → 取组件 → 装上去」，组件库 `references/breakthrough-components.md`；门禁 `check_voice --mode breakthrough`（B1 真旧模板双命中、B2 全词表查空话回潮、B3 三层骨架有序去重、B4 去骨架后逐字重合 ≤50%/最长连续 ≤20 字/题干独有词回流、B5 篇幅、B6 注水标语）；正式出图要求 `review_breakthrough.json`（独立审稿记录），写 `progress_breakthrough.json`。触发词：模板突破、拆模板、换组件、考点空话。
+- **答一道（`answer`，维护不变）**：出题 → 审题五维 → 定调版逐字稿（700–800 汉字，硬边界 680–820）→ humanizer-zh 诊断/改写 → check_prose → check_voice（R1–R7）→ 独立审稿 → 盲测 → 出图（5–8 张，含思维导图）；保留原 10 步工作流与 `progress_answer.json`。
+- **旧考官视角（`tips`，兼容保留）**：原「展开说说 / 万能展开法」分档帖只用于旧稿复现，不再新增选题。
 
-structured-post（答一道直系前身）已合并并归档至 `skills/_archive/`（git 历史可查）；structured-tips-daily（技巧线）已于 2026-11-21 删除（vault 侧资产归档 `结构化/_archive/20261121-技巧线退役/`）。
+视觉契约 `references/DESIGN.md`（v5，唯一事实源），内容契约 `references/content-voice.md`（含 §2A 模板突破硬线）；字体 Songti SC＋思源黑体、品牌 logo 与项目根见 SKILL.md。回归 4 套全绿（`test_render_cards` 35 / `test_check_voice` 37 / `test_check_prose` 10 / `test_content_rules` 13）。
 
-触发词：答一道、出题、出一道题、每日一练、结构化面试练习、做一篇结构化帖子。
+触发词：模板突破、拆模板、换组件、考点空话、答一道、出题、每日一练、结构化面试练习（旧：「考官视角」「展开说说」「万能展开法」）。
 
 > 归档说明：`skills/_archive/structured-post` 仅作历史留存，不再作为现行技能使用（触发词已由 structured-daily 全盘接替，避免双触发）；`skills/_archive/structured-tips-daily` 已于 2026-11-21 删除（git 历史可查）。
 

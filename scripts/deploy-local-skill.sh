@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 #
-# 把本机某个自研 skill 从权威源同步到「本仓库 + 各端 agent 工具」。
+# 把本机某个自研 skill 从权威源同步到「本仓库 + ZCode」（--push 时 commit + push 到 GitHub）。
 #
 # 为什么需要它：自研 skill 的权威源只有一个（默认 DSH 的 ~/.dsh/skills/<name>），
 # 但 ZCode 等端各维护一份独立副本。手工 rsync 多处极易漏，
 # 且旧副本里的 __pycache__ 会残留（rsync --exclude 不会删已存在的被排除文件）。
 # 本脚本负责：源校验 → 逐目标 rsync --delete → 清 __pycache__ → 哈希一致性终检。
 #
+# 同步政策（2026-12-31 用户指示）：技能更新升级只同步 DSH（权威源）与 ZCode，并同步到
+# GitHub 仓库 rshawn0307-maker/rshawn-skills；不再写 WorkBuddy / Trae / Claude 等副本，
+# 除非用户重新说明。日常发布用 `--push`（同步 + commit + push 一步到位）。
+#
 # 用法：
 #   bash scripts/deploy-local-skill.sh structured-daily          预演（不写任何文件）
 #   bash scripts/deploy-local-skill.sh structured-daily --apply  真正写入
-#   bash scripts/deploy-local-skill.sh structured-daily --apply --push  写入并 commit + push
+#   bash scripts/deploy-local-skill.sh structured-daily --push  同步到仓库 + ZCode 并 commit + push（推荐）
 #
 # 选项：
 #   --src <dir>   自定义权威源目录（默认 ~/.dsh/skills/<name>）
