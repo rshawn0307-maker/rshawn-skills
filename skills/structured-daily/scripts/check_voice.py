@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""check_voice.py — 内容「反程序化」门禁（结构化三线：answer / tips / breakthrough）
+"""check_voice.py — 内容「反程序化」门禁（结构化三线：answer / tips / breakthrough/破模板化）
 
 检查的不是错别字，是读者能感觉到的模板腔：
   R1 框架密度：answer 必须有 mindmap（≥4 分支、≥12 叶子），叶子要具体
@@ -60,7 +60,7 @@ ACTION = ["打电话", "走访", "登记", "回访", "广播", "公示", "排查
 DETAIL = re.compile(r"\d+\s*(?:个|天|小时|分钟|工作日|元|%|米|人|次|份|户|家|条|张)")
 BOUNDARY = re.compile(r"如果|遇到|一旦|前提|不适用|边界|除非|否则")
 
-# 「模板突破」旧模板词表：被拆穿的必须是考官听腻的通用空话（不是自造的稻草人）
+# 破模板化：旧模板词表——被拆穿的必须是考官听腻的通用空话（不是自造的稻草人）
 BREAKTHROUGH_CLICHES = (
     "监管不到位", "监管缺位", "监管缺失", "监管不力", "法规不完善", "法律不完善",
     "法规不健全", "法律不健全", "制度不健全", "制度不完善", "机制不健全", "长效机制不健全",
@@ -73,6 +73,10 @@ BREAKTHROUGH_CLICHES = (
 )
 BT_SLOGANS = ("齐抓共管", "形成合力", "压实责任", "营造氛围", "久久为功", "提高认识",
               "加大投入", "形成良好氛围", "多措并举", "综合施策")
+# 破模板化专用：生造词 / 黑话 / 圈内简写（要让第一次看的人也能懂）
+BT_PLAIN_BANNED = ("坑老", "没长牙", "失守", "三关", "闭环", "抓手", "底层逻辑", "赋能",
+                   "护城河", "组合拳", "颗粒度", "破局", "链路", "心智",
+                   "组件", "原因层", "危害层", "对策层", "意义层")
 BREAKTHROUGH_MAX = {"why": 140, "trigger": 48, "text": 280, "assembled": 300,
                     "note": 90, "recap": 100}
 BREAKTHROUGH_MIN = {"text": 120, "assembled": 120}
@@ -228,7 +232,7 @@ def _strip_skeleton(s: str, skeleton: list[str]) -> str:
 
 
 def _question_overlap(question: str, text: str, assembled: str) -> tuple[set[str], int]:
-    """装配段回流「题干独有、组件原文没有」的二字片段。
+    """真题示范段回流「题干独有、破模板原文没有」的二字片段。
 
     短题干可能只有一个独有对象（如「政务」），此时要求回流 1 个即可，避免误杀；
     题干独有片段 ≥2 时要求回流 ≥2 个。返回 (命中的片段集合, 所需数量)。
@@ -239,24 +243,25 @@ def _question_overlap(question: str, text: str, assembled: str) -> tuple[set[str
 
 
 def check_breakthrough(d):
-    """模板突破线：拆穿一个真旧模板 → 换上一件三层组件 → 真题里真的装上。
+    """破模板化：拆穿一个真旧模板 → 给一个能直接说的破模板 → 在真题里真的用上。
 
     B1 旧模板必须命中历史空话；B2 新写的答案里不得再出现该空话；
-    B3 三层骨架必须原样落在组件原文与装配段里；B4 装配段必须换题干细节（不是复制原文）；
-    B5 篇幅红线（一期只留干货）；B6 禁注水标语；节奏只 WARN。
+    B3 三步必须原样落在破模板原文与真题示范里；B4 示范段必须换题干细节（不能复制原文）；
+    B5 篇幅红线（一期只留干货）；B6 禁注水标语；B7 禁生造词/黑话/简写（要让小白一看就懂）；
+    节奏只 WARN。
     """
     fails, warns = [], []
     ot = d.get("old_template") if isinstance(d.get("old_template"), dict) else {}
-    comp = d.get("component") if isinstance(d.get("component"), dict) else {}
+    bt = d.get("break_template") if isinstance(d.get("break_template"), dict) else {}
     demo = d.get("demo") if isinstance(d.get("demo"), dict) else {}
     quote = str(ot.get("quote", ""))
     why = str(ot.get("why", ""))
-    trigger = str(comp.get("trigger", ""))
-    text = str(comp.get("text", ""))
+    trigger = str(bt.get("trigger", ""))
+    text = str(bt.get("text", ""))
     assembled = str(demo.get("assembled", ""))
     note = str(demo.get("note", ""))
     recap = str(d.get("recap", ""))
-    raw_sk = comp.get("skeleton")
+    raw_sk = bt.get("skeleton")
     skeleton = ([str(x).strip() for x in raw_sk if str(x).strip()]
                 if isinstance(raw_sk, list) else [])
 
@@ -264,7 +269,7 @@ def check_breakthrough(d):
     hits = [w for w in BREAKTHROUGH_CLICHES if w in quote]
     if len(hits) < 2:
         fails.append("B1 旧模板至少命中 2 条约定的通用空话（如 监管不到位＋法规不完善＋意识不强）；"
-                     "「模板突破」拆的必须是真模板，不能自造稻草人")
+                     "「破模板化」拆的必须是真模板，不能自造稻草人")
     if _cn_len(quote) > 60:
         fails.append(f"B1 旧模板引用 {_cn_len(quote)} 字，超 60 字（只引那句空话，不写小作文）")
 
@@ -272,26 +277,26 @@ def check_breakthrough(d):
     answer_new = text + assembled + recap
     for w in BREAKTHROUGH_CLICHES:
         if w in answer_new:
-            fails.append(f"B2 新组件或装配段里又出现了旧模板原句「{w}」——只换了包装，没换内容")
+            fails.append(f"B2 破模板或真题示范里又出现了旧模板原句「{w}」——只换了说法，没换内容")
 
-    # B3 三层骨架可跟读、可复用：互不相同、按序出现在组件原文与装配段
+    # B3 三步说法可跟读、可复用：互不相同、按序出现在破模板原文与真题示范
     if len(skeleton) != 3:
-        fails.append("B3 骨架必须是 3 条递进短语")
+        fails.append("B3 三步必须是 3 条短句")
     elif len(set(skeleton)) != 3:
-        fails.append("B3 骨架三条必须互不相同（同义反复不算三层）")
+        fails.append("B3 三步必须互不相同（同义反复不算三步）")
     else:
-        for label, hay in (("组件原文", text), ("装配段", assembled)):
+        for label, hay in (("破模板原文", text), ("真题示范", assembled)):
             pos = []
             for s in skeleton:
                 idx = hay.find(s)
                 if idx < 0:
-                    fails.append(f"B3 骨架「{s}」没有出现在{label}里（骨架与{label}对不上）")
+                    fails.append(f"B3 三步「{s}」没有出现在{label}里（三步与{label}对不上）")
                 else:
                     pos.append(idx)
             if len(pos) == 3 and pos != sorted(pos):
-                fails.append(f"B3 骨架在{label}里的出现顺序与 skeleton 不一致（按 A→B→C 依次写）")
+                fails.append(f"B3 三步在{label}里的出现顺序与 skeleton 不一致（按 A→B→C 依次写）")
 
-    # B4 装配段＝在真题里装出来，不是复制组件原文
+    # B4 真题示范＝换成这道题的话，不是复制破模板原文
     if text and assembled and len(skeleton) == 3:
         a = _strip_skeleton(text, skeleton)
         b = _strip_skeleton(assembled, skeleton)
@@ -300,12 +305,12 @@ def check_breakthrough(d):
             blocks = [blk.size for blk in sm.get_matching_blocks() if blk.size >= 6]
             cov = sum(blocks) / len(b)
             if cov > 0.50:
-                fails.append(f"B4 去掉骨架后，装配段仍有 {cov:.0%} 逐字来自组件原文（>50%）：没有换题干细节")
+                fails.append(f"B4 去掉三步后，真题示范仍有 {cov:.0%} 逐字来自破模板原文（>50%）：没有换成这道题的话")
             if blocks and max(blocks) > 20:
-                fails.append(f"B4 装配段与组件原文最长连续相同 {max(blocks)} 字（>20）：整句照搬")
+                fails.append(f"B4 真题示范与破模板原文最长连续相同 {max(blocks)} 字（>20）：整句照搬")
     overlap, need = _question_overlap(str(demo.get("question", "")), text, assembled)
     if need and len(overlap) < need:
-        fails.append(f"B4 装配段没有回流题干独有的具体对象（题干独有二字片段命中 {len(overlap)}/{need}），没有落到这道题")
+        fails.append(f"B4 真题示范没有用上题干里的具体内容（题干独有二字片段命中 {len(overlap)}/{need}），没有落到这道题")
 
     # B5 篇幅红线：一期只留干货
     fields = {"why": why, "trigger": trigger, "text": text, "assembled": assembled,
@@ -319,7 +324,7 @@ def check_breakthrough(d):
         if n > BREAKTHROUGH_MAX[k]:
             fails.append(f"B5 {k} 共 {n} 字，超上限 {BREAKTHROUGH_MAX[k]} 字（先删重复，再留判断）")
         if k in BREAKTHROUGH_MIN and n < BREAKTHROUGH_MIN[k]:
-            fails.append(f"B5 {k} 只有 {n} 字，不足 {BREAKTHROUGH_MIN[k]} 字（组件/装配不能是一句口号）")
+            fails.append(f"B5 {k} 只有 {n} 字，不足 {BREAKTHROUGH_MIN[k]} 字（破模板/示范不能是一句口号）")
     total = sum(_cn_len(v) for v in fields.values())
     if total > BREAKTHROUGH_TOTAL_MAX:
         fails.append(f"B5 六段正文合计 {total} 字，超总上限 {BREAKTHROUGH_TOTAL_MAX} 字（参考帖的毛病就是太长）")
@@ -329,6 +334,15 @@ def check_breakthrough(d):
     for w in (*BANNED, *BT_SLOGANS):
         if w in check_text:
             fails.append(f"B6 命中注水标语「{w}」")
+
+    # B7 说人话：禁生造词、黑话、圈内简写（小白要一看就懂）
+    # 扫描范围覆盖读者在图上能看到的文字；old_template.quote 与 demo.question 是原话引用，排除。
+    plain_fields = [str(d.get(k, "")) for k in ("cover_title", "cover_line2", "recap", "cta")]
+    plain_fields += [why, trigger, text, assembled, note]
+    plain_text = "。".join(plain_fields)
+    for w in BT_PLAIN_BANNED:
+        if w in plain_text:
+            fails.append(f"B7 出现生造词/黑话/简写「{w}」：换成大白话（例：坑老→骗老人的钱）")
 
     # 节奏只提示，不阻断
     sents = sentences(check_text)
@@ -343,7 +357,6 @@ def check_breakthrough(d):
         if short_ratio < 0.15:
             warns.append(f"节奏 短句占比 {short_ratio:.0%}（建议 ≥15%，长短交替）")
     return fails, warns
-
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="内容反程序化门禁")

@@ -1,13 +1,13 @@
 ---
 name: structured-daily
-description: 一条技能三种出图模式（「总分总」纸感 VI，1080×1440 PNG 直出，不走 Word）。说「模板突破 / 拆模板 / 换组件 / 考点空话」→ 考官主线：封面＋旧模板拆穿＋一件三层组件＋一道真题装配＋一眼记住＋品牌页（固定 5 张，正文 ≤900 字）；说「考官视角 / 展开说说 / 万能展开法」→ 旧技巧线（兼容保留）：分档展开法；说「答一道 / 出题 / 每日一练 / 结构化面试练习」→ 答题线：思维导图＋逐字稿 10 步门禁。三线都走反程序化门禁 check_voice（模板突破另加 B1–B6 反模板、装配真实性、篇幅红线）；答题线走 humanizer-zh 诊断/改写与盲测。渲染引擎 scripts/render_cards.py（PIL 直出，Songti SC＋品牌 logo），内容契约 references/content-voice.md，视觉契约 references/DESIGN.md，组件库 references/breakthrough-components.md。
-version: 5.0.0（v5 考官线改造为「模板突破」；2026-12-31）
-author: Shawn × AI（2026-11 重构：答一道单线 → 双模式合并；2026-12-31 新增模板突破线）
+description: 一条技能三种出图模式（「总分总」纸感 VI，1080×1440 PNG 直出，不走 Word）。说「破模板化 / 拆模板 / 换破模板 / 考点空话」→ 考官主线：封面＋旧模板拆穿＋一个破模板＋一道真题示范＋一眼记住＋品牌页（固定 5 张，正文 ≤900 字）；说「考官视角 / 展开说说 / 万能展开法」→ 旧技巧线（兼容保留）：分档展开法；说「答一道 / 出题 / 每日一练 / 结构化面试练习」→ 答题线：思维导图＋逐字稿 10 步门禁。三线都走反程序化门禁 check_voice（破模板化另加 B1–B7 反模板、示范真实性、篇幅红线、说人话）；答题线走 humanizer-zh 诊断/改写与盲测。渲染引擎 scripts/render_cards.py（PIL 直出，Songti SC＋品牌 logo），内容契约 references/content-voice.md，视觉契约 references/DESIGN.md，破模板库 references/breakthrough-templates.md。
+version: 5.0.0（v5 考官线改造为「破模板化」；2026-12-31）
+author: Shawn × AI（2026-11 重构：答一道单线 → 双模式合并；2026-12-31 新增破模板化线）
 metadata:
   triggers:
-    - 模板突破
+    - 破模板化
     - 拆模板
-    - 换组件
+    - 换破模板
     - 考点空话
     - 考官视角
     - 展开说说
@@ -21,8 +21,8 @@ metadata:
     - 结构化面试练习
     - 做一篇结构化帖子
   outputs:
-    - "模板突破：vault 图片输出/模板突破-{题型}-{序号}/（5 张 1080×1440 PNG + 笔记文案.md + final.json + review_breakthrough.json）"
-    - "模板突破进度：vault 图片输出/progress_breakthrough.json（渲染成功后才追加 done）"
+    - "破模板化：vault 图片输出/破模板化-{题型}-{序号}/（5 张 1080×1440 PNG + 笔记文案.md + final.json + review_breakthrough.json）"
+    - "破模板化进度：vault 图片输出/progress_breakthrough.json（渲染成功后才追加 done）"
     - "答一道：vault 图片输出/第N期-{题型}-{主题}/（5–8 张 1080×1440 PNG + 笔记文案.md）"
     - "考官视角：vault 图片输出/展开说说-{主题}/（5–7 张 1080×1440 PNG + 笔记文案.md）"
     - "答一道进度：vault 图片输出/progress_answer.json（渲染成功后才追加 done）"
@@ -34,44 +34,44 @@ metadata:
     - node + ima-skill（仅 IMA 上传，可选）
 ---
 
-# 结构化三线出图（模板突破 / 答一道 / 旧考官视角）
+# 结构化三线出图（破模板化 / 答一道 / 旧考官视角）
 
-一条技能，三种模式（breakthrough 模板突破考官线 / tips 旧考官线 / answer 答一道）。**共用同一套「总分总」纸感 VI**：深枣红封面、米金页脚带、宋体正文、右上竖排 logo、正文水印 —— 即旧 Word 模板的视觉效果，现在由 `scripts/render_cards.py` 直接渲染成 PNG，不再产出 docx。
+一条技能，三种模式（breakthrough 破模板化考官线 / tips 旧考官线 / answer 答一道）。**共用同一套「总分总」纸感 VI**：深枣红封面、米金页脚带、宋体正文、右上竖排 logo、正文水印 —— 即旧 Word 模板的视觉效果，现在由 `scripts/render_cards.py` 直接渲染成 PNG，不再产出 docx。
 
 ## 模式判定（先判模式，再开工）
 
 | 用户说法 | 模式 | 产物 |
 |---|---|---|
-| 模板突破 / 拆模板 / 换组件 / 考点空话 | **breakthrough**（考官线，现行） | 封面 → 拆旧换新（旧模板＋一件三层组件）→ 一道真题装配 → 一眼记住 → 品牌页（固定 5 张，正文 ≤900 字） |
+| 破模板化 / 拆模板 / 换破模板 / 考点空话 | **breakthrough**（考官线，现行） | 封面 → 旧模板与破模板（一页）→ 真题示范 → 一眼记住 → 品牌页（固定 5 张，正文 ≤900 字） |
 | 考官视角 / 万能展开法 / 这题怎么展开 / 讲点技巧（旧口径） | **tips**（旧考官线，兼容保留，不新增选题） | 封面 → 万能展开法总述 → AIR/Pro/Pro Max 分档 → 避坑/练习 → 品牌页（5–7 张） |
 | 答一道 / 出题 / 每日一练 / 结构化面试练习 / 做一篇结构化帖子 | **answer** | 封面 → 思维导图 → 逐字稿（自动分页）→ 收尾引流 → 品牌页（5–8 张） |
 
-三条线都禁止输出 Word/PDF；唯一发布载体是 PNG＋笔记文案.md。用户只说「展开说说」且未提模板/组件时，按旧 tips 处理；说「模板突破 / 拆模板 / 换组件」一律走 breakthrough。新选题默认走模板突破（考官线）。
+三条线都禁止输出 Word/PDF；唯一发布载体是 PNG＋笔记文案.md。用户只说「展开说说」且未提模板/破模板时，按旧 tips 处理；说「破模板化 / 拆模板 / 换破模板」一律走 breakthrough。新选题默认走破模板化（考官线）。
 
-## 模式 C：模板突破（breakthrough，现行考官线）内容骨架
+## 模式 C：破模板化（breakthrough，现行考官线）内容结构
 
-> 立意：**不再教「万能模板」，改教「认场景、取组件、装上去」**。一期只拆一件旧模板、只换一件三层组件、只配一道真题装配；做减法，正文比参考类长帖短一半。
+> 一句话：**一期只拆一个旧模板，只给一个破模板，只配一道真题示范。** 用考生一眼能懂的大白话：旧模板错在哪、破模板怎么答、真题里怎么用。
 
 **固定 5 张**（3 个内容页各起新页；每页必须一页装下，排成 6 张即 FAIL，按 §2A 删字）：
 
-1. **封面**：kicker 固定「模板突破 · {issue}」（如「模板突破 · 综合分析01」）；`cover_title` ≤24 字＝旧模板之害（如「别再用“老人好骗”解释坑老」）；`cover_line2` ≤24 字＝本期承诺（68px 主标题＋44px 副标题）。
-2. **拆旧换新页**（一页看完旧错在哪、新怎么换）：红 H1「旧模板，考官听腻了」＋旧空话引用块（`old_template.quote`）＋拆穿理由（`why` ≤140 字）→ 分隔线 → 红 H1「新组件 · {layer}｜{name}」＋触发信号（`trigger` ≤48 字）＋组件原文（`text` 120–280 字，可直说）＋骨架行（`skeleton` 三条递进短语，必须原样、按序出现在原文里）。`layer` 取 危害层 / 原因层 / 对策层 / 意义层，一期只攻一层。
-3. **真题装配页**：红 H1「真题装配」＋真题底纹框（`question` 来自真题库，`source` 必填并写清出处）＋装配段（`assembled` 120–300 字，必须回流题干独有的具体对象 ≥2 个二字片段——短题干仅 1 个独有词时 ≥1 个、按序包含全部三条骨架、去掉骨架后逐字重合 ≤50% 且最长连续相同 ≤20 字）＋一句点透（`note` ≤90 字）。
-4. **一眼记住页**：红 H1「一眼记住」＋竖排三步骨架记忆卡（`01 A ↓ 02 B ↓ 03 C`，大字号，不再与上一页重复同一行箭头）＋`recap`（≤100 字，讲适用边界；不复述骨架）＋分隔线＋红 CTA（`cta` 缺省用固定引流句）。
+1. **封面**：顶部系列名固定「破模板化 · {issue}」；`cover_title` ≤24 字＝点出旧模板（如「别背“老人好骗、监管不到位”」）；`cover_line2` ≤24 字＝一句大白话说清本期讲什么（如「老年课堂骗钱，原因这样答」；不许用简写或内部词）；62px 主标题＋44px 副标题；左下小字「一期破一个旧模板」（与圆点垂直居中）。
+2. **旧模板与破模板页**：红 H1「旧模板，别再背了」＋旧空话引用块（`old_template.quote`）＋为什么不行（`why` ≤140 字，大白话）→ 分隔线 → 红 H1「破模板｜{kind}这样答」（`kind` 取 原因/危害/对策/意义）＋什么时候用（`trigger` ≤48 字）＋破模板原文（`text` ≤280 字，能直接在考场说）＋「记住这三步：A → B → C」（`skeleton` 三步，互不相同、原样按序出现）。
+3. **真题示范页**：红 H1「真题示范」＋真题底纹框（`question` 来自真题库，`source` 必填并写清出处）＋本题示范（`assembled` 120–300 字，用题干里的具体内容把破模板重讲一遍，按序包含三步；去掉三步后与原文逐字重合 ≤50%、最长连续相同 ≤20 字）＋「为什么这样答：」＋点拨（`note` ≤90 字）。
+4. **一眼记住页**：红 H1「一眼记住」＋竖排三步记忆卡（`01 A ↓ 02 B ↓ 03 C`）＋`recap`（≤100 字，讲什么时候不能用这套、该换哪种说法；不复述三步）＋分隔线＋红 CTA（`cta` 缺省用固定引流句）。
 5. **品牌页**：引擎固定输出。
 
 **做 / 不做**
 
-- 只给一件组件（不是三件套合集）；要拆多个模板就拆成多期——参考帖 12 图三组件太满，不做。
-- 骨架必须是递进链（个人→行业→规则、供给→资金→成本之类），三层往深走，不是并列的三个空词；正文若写成「叠在一起」就自相矛盾，必须写成一条链。
-- 组件原文允许在考场原样说出；每层至少一个具体人/事/机制。旧模板原句不得在新写的答案里再出现（check_voice B2 会拦）。
-- 组件写通用机制、装配才写本题细节：组件原文不绑定老年课堂/某道题，`assembled` 用题干独有的对象（如绘画、音乐课、高价课程产品）重新装一遍；不能把组件原文换几个词就交差（B4 查逐字重合）。
-- 真题必须是真题库里的（`references/shared-sourcing.md` 优先级），作答只演示「样本段」；数字与法律口径按题库/官方口径，或然别写成实然；篇幅与字段红线见 `references/content-voice.md` §2A。
-- 组件入库：新组件写进 `references/breakthrough-components.md`（组件库），含适用信号、原文、骨架、配套真题；重复题材先查库。
+- **一期只给一个破模板**；要拆多个旧模板就分多期。参考帖 12 图一次给三件，太满，不做。
+- **说人话（硬要求）**：像跟第一次备考的人聊天一样写；用最常见、最直白的词，句子短。不写比喻梗、双关、生造词、行话、内部简写；不用「组件、原因层、危害层、三关失守、没长牙、坑老」这类词——「坑老」要写成「骗老人的钱」。封面主副标题必须让小白一眼知道这篇讲什么。
+- **三步要能直接说**：三步是普通人能听懂的三个原因或道理，每步说清一个具体事实，至少落到一个人、一个环节或一笔钱；不要用三个大词糊弄。
+- **破模板可以套同类题，真题示范必须用本题重讲**：用题干里的人、事、数重新说一遍，不能把破模板原文换几个词就交差（B4 查逐字重合）。
+- 真题必须来自真题库（`references/shared-sourcing.md`）；`demo.source` 写清出处；数字与法律口径按题库/官方，或然别写成实然；篇幅红线见 `references/content-voice.md` §2A。
+- 破模板入库：写进 `references/breakthrough-templates.md`（破模板库），含什么时候用、原文、三步、配套真题；重复题材先查库。
 
 ## 旧模式 A：考官视角（tips，兼容保留）内容骨架
 
-> 2026-12-31 起考官线改为模板突破；以下 tips 口径只保旧稿复现，不再新增选题。
+> 2026-12-31 起考官线改为破模板化；以下 tips 口径只保旧稿复现，不再新增选题。
 
 参考已跑出高流量的同类帖子结构，**一题一份、一档一层次**：
 
@@ -119,16 +119,16 @@ metadata:
 
 **outdir 在 vault 之外**（演练、评测、临时目录）：省略 `--project-root` 与 `--period-id`，不写 progress、不追加期号，报告注明「未写期号进度」。不传 `--note` 时引擎不生成 `笔记文案.md`，交付清单里不要声称有。
 
-### 模式 C（模板突破，breakthrough，6 步）
+### 模式 C（破模板化，breakthrough，6 步）
 
-1. **定题**：从组件库选题池/旧模板词表定「题型＋序号」（如 `综合分析01`）；一期只定 1 个旧模板＋1 件组件；先查 `references/breakthrough-components.md` 去重。池内只是候选题，未写卡的方向先按入库标准写卡再过门禁，才能引用；下期预告只写已入库卡片。
-2. **写稿**：真题从真题库取原题（`demo.source` 写清）；按 schema 写 final JSON；六段正文合计 ≤900 字。新组件先入库（库文件组件卡）再引用；落盘 `_draft_breakthrough/<id>.final.json` 与 `笔记文案.md`。
-3. **门禁**：①`python3 scripts/check_voice.py --mode breakthrough --final <json>`（B1–B6 FAIL 清零）；②`check_prose.py <拼接文本>`（`why。trigger。text。assembled。note。recap`；报的中文冒号、破折号也当红线改写）；③`render_cards.py --mode breakthrough --final <json> --outdir <临时目录> --check`（会内置重跑 check_voice，双保险）。
-4. **独立审稿**：三查——旧模板是不是真烂大街、拆穿对不对；组件三层是否递进、能直说、不退回空话；装配段是否真换了题干细节（不是复制/贴标签）。必须另起会话或派子 agent；做不到就标「自审，未独立」。审稿结论写入期目录 `review_breakthrough.json`：`{"review_mode":"independent|self","verdict":"pass|needs_revision","reviewer":"…","checks":{"old_template":"pass|needs_revision","component":"…","assembly":"…"}}`；只有三项 checks 全为 pass、`reviewer` 非空且 verdict=pass 才放行。
-5. **出图**：`python3 scripts/render_cards.py --mode breakthrough --final <json> --project-root <项目根> --outdir <vault/图片输出/模板突破-{题型}-{序号}> --note <笔记文案.md> --period-id <issue>`；引擎先核审稿记录（存在且 `verdict=pass`；`self` 会警告，交付须照实标注），再跑 `validate`＋`check_voice`，再跑 `verify_layout`（内容页不得越 96/96 版心、不得压页脚），固定 5 张：`01-封面 / 02-拆旧换新 / 03-真题装配 / 04-一眼记住 / 05-品牌页`；排成 6 张及以上直接 FAIL（不落盘、不写进度），按 §2A 删字后重跑。走项目根时写 `progress_breakthrough.json`（issue 去空格归一）；outdir 在 vault 外则省略 `--project-root/--period-id`，并在报告注明未写进度。
-6. **目检＋报告**：封面主副标题无末行孤字；引用块与真题底纹框整块不拆页；骨架行与竖排记忆卡完整；报告张数、真题来源、审稿方式（independent/self）、是否写 progress。
+1. **定题**：从破模板库选题池/旧模板词表定「题型＋序号」（如 `综合分析01`）；一期只定 1 个旧模板＋1 件破模板；先查 `references/breakthrough-templates.md` 去重。池内只是候选题，未写卡的方向先按入库标准写卡再过门禁，才能引用；下期预告只写已入库卡片。
+2. **写稿**：真题从真题库取原题（`demo.source` 写清）；按 schema 写 final JSON；六段正文合计 ≤900 字。新的破模板先入库（库文件破模板卡）再引用；落盘 `_draft_breakthrough/<id>.final.json` 与 `笔记文案.md`。
+3. **门禁**：①`python3 scripts/check_voice.py --mode breakthrough --final <json>`（B1–B7 FAIL 清零）；②`check_prose.py <拼接文本>`（`why。trigger。text。assembled。note。recap`；报的中文冒号、破折号也当红线改写）；③`render_cards.py --mode breakthrough --final <json> --outdir <临时目录> --check`（会内置重跑 check_voice，双保险）。
+4. **独立审稿**：三查——旧模板是不是真烂大街、拆穿对不对；破模板三步是否说得通、能直接说、不退回空话；示范段是否用本题的内容重新讲（不是照抄/贴标签）。必须另起会话或派子 agent；做不到就标「自审，未独立」。审稿结论写入期目录 `review_breakthrough.json`：`{"review_mode":"independent|self","verdict":"pass|needs_revision","reviewer":"…","checks":{"old_template":"pass|needs_revision","break_template":"…","demo":"…"}}`；只有三项 checks 全为 pass、`reviewer` 非空且 verdict=pass 才放行。
+5. **出图**：`python3 scripts/render_cards.py --mode breakthrough --final <json> --project-root <项目根> --outdir <vault/图片输出/破模板化-{题型}-{序号}> --note <笔记文案.md> --period-id <issue>`；引擎先核审稿记录（存在且 `verdict=pass`；`self` 会警告，交付须照实标注），再跑 `validate`＋`check_voice`，再跑 `verify_layout`（内容页不得越 96/96 版心、不得压页脚），固定 5 张：`01-封面 / 02-旧模板与破模板 / 03-真题示范 / 04-一眼记住 / 05-品牌页`；排成 6 张及以上直接 FAIL（不落盘、不写进度），按 §2A 删字后重跑。走项目根时写 `progress_breakthrough.json`（issue 去空格归一）；outdir 在 vault 外则省略 `--project-root/--period-id`，并在报告注明未写进度。
+6. **目检＋报告**：封面主副标题无末行孤字；引用块与真题底纹框整块不拆页；三步行与竖排记忆卡完整；报告张数、真题来源、审稿方式（independent/self）、是否写 progress。
 
-模板突破不做盲测（不是答题训练），但必须过 B1–B6 门禁、文案红线、独立审稿三关。
+破模板化不做盲测（不是答题训练），但必须过 B1–B7 门禁、文案红线、独立审稿三关。
 
 ### 旧模式 A（tips，仅旧稿复现，6 步；不新增选题）
 
@@ -141,33 +141,34 @@ metadata:
 
 ## final JSON schema
 
-### 模式 C（breakthrough）
+### 模式 C（breakthrough，破模板化）
 
-必填：`issue`、`cover_title`、`cover_line2`、`old_template{quote,why}`、`component{layer,name,trigger,text,skeleton}`、`demo{source,question,assembled,note}`、`recap`。
-可选：`series`（默认「模板突破」）、`cta`（缺省用固定引流句）。
-约束：`cover_title`/`cover_line2` 各 ≤24 字；`component.layer` ∈ 危害层/原因层/对策层/意义层；`skeleton` 恰 3 条、互不相同、各 ≤14 字，三条必须按序原样出现在 `text` 与 `demo.assembled`；正文字数红线见 `references/content-voice.md` §2A（总 ≤900 字）。`render_cards.py --mode breakthrough` 会先跑 `check_voice`，不能绕过。
+必填：`issue`、`cover_title`、`cover_line2`、`old_template{quote,why}`、`break_template{kind,trigger,text,skeleton}`、`demo{source,question,assembled,note}`、`recap`。
+可选：`series`（默认「破模板化」）、`cta`（缺省用固定引流句）。
+约束：`cover_title`/`cover_line2` 各 ≤24 字；`break_template.kind` ∈ 原因/危害/对策/意义；`skeleton` 恰 3 条、互不相同、各 ≤14 字，三条必须按序原样出现在 `text` 与 `demo.assembled`；正文字数红线见 `references/content-voice.md` §2A（总 ≤900 字）。`render_cards.py --mode breakthrough` 会先跑 `check_voice`，不能绕过。
 
-示例（节选）：
+示例（节选，白话版）：
 
 ```json
 {
+  "series": "破模板化",
   "issue": "综合分析01",
-  "cover_title": "别再用“老人好骗”解释坑老",
-  "cover_line2": "换一件三层递进的原因组件",
+  "cover_title": "别背“老人好骗、监管不到位”",
+  "cover_line2": "老年课堂骗钱，原因这样答",
   "old_template": {"quote": "“老人防范意识不强、监管不到位、法规不完善”", "why": "…"},
-  "component": {
-    "layer": "原因层", "name": "三关失守原因段",
-    "trigger": "题干是老年课堂、付费课程、高价课包这类先交一大笔钱的坑老生意。",
-    "text": "…第一，供给缺口。…第二，预付失管。…第三，违法轻罚。…",
-    "skeleton": ["供给缺口", "预付失管", "违法轻罚"]
+  "break_template": {
+    "kind": "原因",
+    "trigger": "题目问老年课堂、低价体验课、先交钱再上课的老人课程，为什么会出现乱象。",
+    "text": "…第一，没地方学。…第二，钱没人管。…第三，罚得太轻。…",
+    "skeleton": ["没地方学", "钱没人管", "罚得太轻"]
   },
   "demo": {"source": "2025年6月29日上午 陕西商洛事业单位面试（考生回忆版，机构汇编）", "question": "…", "assembled": "…", "note": "…"},
   "recap": "…",
-  "cta": "关注「模板突破」，下期继续拆一个考场空话。"
+  "cta": "关注「破模板化」，下期继续拆一个旧模板。"
 }
 ```
 
-完整可过门禁的样例：`scripts/testdata/breakthrough_ok.json`。
+完整可过门禁的样例：`scripts/testdata/breakthrough_ok.json`（虚构夹具，仅测试用）。
 
 ### 模式 B（answer）
 
@@ -222,14 +223,14 @@ python3 scripts/render_cards.py --mode breakthrough --final <json> --outdir <临
 
 | 位置 | 文件 | 用途 |
 |---|---|---|
-| skill | `scripts/render_cards.py` | **现行唯一引擎**：三模式 PIL 渲染（`breakthrough`=模板突破，`tips`=旧考官线，`answer`=答一道；1080×1440） |
+| skill | `scripts/render_cards.py` | **现行唯一引擎**：三模式 PIL 渲染（`breakthrough`=破模板化，`tips`=旧考官线，`answer`=答一道；1080×1440） |
 | skill | `scripts/test_render_cards.py` | 引擎回归测试（三模式渲染、校验规则、导图溢出、折行避头尾、breakthrough 进度） |
-| skill | `references/DESIGN.md` | 视觉契约唯一事实源（v5：色板/字号梯/组件/三套页型/反模式） |
-| skill | `references/breakthrough-components.md` | **组件库**：模板突破的组件卡（触发信号/原文/骨架/配套真题）、选题池与入库标准 |
+| skill | `references/DESIGN.md` | 视觉契约唯一事实源（v5：色板/字号梯/破模板/三套页型/反模式） |
+| skill | `references/breakthrough-templates.md` | **破模板库**：破模板化的破模板卡（触发信号/原文/三步/配套真题）、选题池与入库标准 |
 | skill | `references/shared-{calibration,sourcing,gates}.md` | 答题线方法论与门禁（不变） |
-| skill | `references/content-voice.md` | **内容契约**：六条底色＋反程序化五条＋模板突破 §2A 硬线＋内容源优先级＋正面样例 |
+| skill | `references/content-voice.md` | **内容契约**：六条底色＋反程序化五条＋破模板化 §2A 硬线＋内容源优先级＋正面样例 |
 | 外部 | `humanizer-zh`（同 skills 根目录） | 步 2 诊断 / 步 3 改写的唯一去 AI 味 skill（只读；31 条模式，保留事实与答题结构） |
-| skill | `scripts/check_voice.py` / `scripts/test_check_voice.py` | 反程序化门禁：answer R1–R7 / tips R4–R5 / breakthrough B1–B6（真旧模板、不复读、三层骨架落地、真题装配真实性、篇幅红线、注水标语） |
+| skill | `scripts/check_voice.py` / `scripts/test_check_voice.py` | 反程序化门禁：answer R1–R7 / tips R4–R5 / breakthrough B1–B7（真旧模板、不复读、三步落地、真题示范真实、篇幅红线、注水标语、不用生造词/黑话/简写） |
 | skill | `references/shared-engine-safety.md` | 引擎安全机制与失败回退（v5 口径） |
 | skill | `test-prompts.json` / `scripts/testdata/` | 达尔文测试集与固定输入夹具（dev/holdout 四条）；**测试资产**，评测快照会剔除 `test-prompts.json`，不得把夹具内容当正式选题 |
 | skill | `references/blind-test-protocol.md` | 答题线盲测协议（不变） |
@@ -237,7 +238,7 @@ python3 scripts/render_cards.py --mode breakthrough --final <json> --outdir <临
 | skill | `scripts/render_answer_cards.py` | v3「简洁风」旧引擎与测试 —— **归档保留，不再执行**（供回滚） |
 | skill | `scripts/fill_answer_post.py` / `assets/answer-template-baseline.docx` | docx 旧产线 —— **归档保留，不再执行** |
 | vault | `图片输出/第N期-题型-主题/` | 答一道期目录（PNG＋笔记文案.md；`progress_answer.json` 追加 done） |
-| vault | `图片输出/模板突破-{题型}-{序号}/` | 模板突破期目录（5 张 PNG＋笔记文案.md＋final.json＋review_breakthrough.json；`progress_breakthrough.json` 追加 issue） |
+| vault | `图片输出/破模板化-{题型}-{序号}/` | 破模板化期目录（5 张 PNG＋笔记文案.md＋final.json＋review_breakthrough.json；`progress_breakthrough.json` 追加 issue） |
 | vault | `图片输出/展开说说-{主题}/` | 旧考官视角目录（tips 历史稿，不再新增） |
 
 ## 自测（改引擎必跑）
@@ -256,7 +257,7 @@ python3 scripts/test_content_rules.py     # R0/R14（不变）
 - 校验失败（缺字段/档位不足/真题前缀不符/导图过大）：`--check` 即暴露，不建目录、不落盘。
 - 渲染失败：不写 progress、不留半套图；修数据后重跑。
 - `verify_layout` FAIL：先看报告的页码与右缘数值。缩进/折行导致的越界属引擎缺陷，修引擎并补回归，不许靠减字掩盖；确认是文本确实过长时才删字（breakthrough 按 §2A 的字段上限；tips 每点 body ≤120 字；answer 按 680–820 硬边界）。
-- breakthrough 的 `check_voice` FAIL 按 B1–B6 逐项返工：B1 换真旧模板；B2 删新答案里的旧空话；B3 补齐原文/装配的骨架词；B4 重写装配段（回流题干细节、不要复制）；B5 删字；B6 删注水标语。
+- breakthrough 的 `check_voice` FAIL 按 B1–B7 逐项返工：B1 换真旧模板；B2 删新答案里的旧空话；B3 补齐原文/示范的三步词；B4 重写示范段（用题干的内容、不要复制）；B5 删字；B6 删注水标语；B7 把生造词、黑话、圈内简写换成大白话。
 
 ## 硬禁令（真实踩过的坑）
 
@@ -265,6 +266,6 @@ python3 scripts/test_content_rules.py     # R0/R14（不变）
 3. **不许自审冒充独立审稿**。另起会话/子 agent 才叫独立；做不到就在报告标「自审，未独立」。
 4. **不许注水凑页**。张数由内容与分页决定，禁止为凑 5–8 张加空段或重复观点；张数超出范围先查内容长度，不是加页。
 5. **不许用中文冒号连接检查文本**。`check_prose` 会把「lead：body」判成红线；用「。」连接后再检。
-6. **模板突破不许贪多**。一期只拆一个旧模板、只给一件组件、只配一道真题；想讲三件组件就拆三期。参考帖 12 图三组件是反面参照，不是目标。
+6. **破模板化不许贪多**。一期只拆一个旧模板、只给一个破模板、只配一道真题；想拆多个旧模板就分多期。参考帖 12 图一次给三件是反面参照，不是目标。
 7. **不许自造旧模板**。`old_template.quote` 必须是考官真听腻的通用空话（B1 词表）；拆的是一个自造的稻草人，不算突破。
-8. **组件先入库再引用**。新组件写进 `references/breakthrough-components.md`（库里有卡）、真题写清 `demo.source`；不得把 `scripts/testdata/` 的试产夹具直接当正式稿发布。
+8. **破模板先入库再引用**。新的破模板写进 `references/breakthrough-templates.md`（库里有卡）、真题写清 `demo.source`；不得把 `scripts/testdata/` 的试产夹具直接当正式稿发布。

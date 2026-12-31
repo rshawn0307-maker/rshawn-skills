@@ -144,16 +144,16 @@ class TestValidate(unittest.TestCase):
 
     def test_breakthrough_skeleton_needs_three(self):
         bad = json.loads(json.dumps(BREAKTHROUGH))
-        bad["component"]["skeleton"] = ["供给缺口", "违法成本缺口"]
-        self.assertIn("component.skeleton 必须是 3 条递进短语", rc.validate(bad, "breakthrough"))
+        bad["break_template"]["skeleton"] = ["没地方学", "罚得太轻"]
+        self.assertIn("break_template.skeleton 必须是 3 条短句", rc.validate(bad, "breakthrough"))
 
-    def test_breakthrough_layer_whitelist(self):
+    def test_breakthrough_kind_whitelist(self):
         bad = json.loads(json.dumps(BREAKTHROUGH))
-        bad["component"]["layer"] = "万能层"
-        self.assertTrue(any("layer" in e for e in rc.validate(bad, "breakthrough")))
+        bad["break_template"]["kind"] = "万能"
+        self.assertTrue(any("break_template.kind" in e for e in rc.validate(bad, "breakthrough")))
 
     def test_breakthrough_nested_type_errors(self):
-        for key in ("old_template", "component", "demo"):
+        for key in ("old_template", "break_template", "demo"):
             bad = json.loads(json.dumps(BREAKTHROUGH))
             bad[key] = "not-a-dict"
             errs = rc.validate(bad, "breakthrough")
@@ -241,7 +241,7 @@ class TestRender(unittest.TestCase):
             pngs = sorted(Path(d).glob("*.png"))
             self.assertEqual(len(pngs), 5)
             self.assertEqual([p.name for p in pngs], [
-                "01-封面.png", "02-拆旧换新.png", "03-真题装配.png",
+                "01-封面.png", "02-旧模板与破模板.png", "03-真题示范.png",
                 "04-一眼记住.png", "05-品牌页.png"])
             self.assertTrue(pngs[-1].name.endswith("品牌页.png"))
             for p in pngs:
@@ -251,7 +251,7 @@ class TestRender(unittest.TestCase):
     def test_breakthrough_render_enforces_voice(self):
         """直接调 render 也不能绕过 check_voice（B4 近似复制被拦）。"""
         bad = json.loads(json.dumps(BREAKTHROUGH))
-        bad["demo"]["assembled"] = bad["component"]["text"]
+        bad["demo"]["assembled"] = bad["break_template"]["text"]
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(render("breakthrough", bad, d), 1)
             self.assertEqual(list(Path(d).glob("*.png")), [])
@@ -267,7 +267,7 @@ class TestRender(unittest.TestCase):
             fixture_hashes.add(hashlib.sha256(json.dumps(
                 json.loads(p.read_text(encoding="utf-8")), ensure_ascii=False, sort_keys=True
             ).encode("utf-8")).hexdigest())
-        published = sorted(proj.glob("模板突破-*/final.json"))
+        published = sorted(proj.glob("模板突破-*/final.json")) + sorted(proj.glob("破模板化-*/final.json"))
         for p in published:
             raw = p.read_bytes()
             canon = json.dumps(json.loads(raw.decode("utf-8")), ensure_ascii=False,
@@ -278,11 +278,11 @@ class TestRender(unittest.TestCase):
 
     def test_breakthrough_progress(self):
         with tempfile.TemporaryDirectory() as root:
-            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out = Path(root) / "图片输出" / "破模板化-综合分析-01"
             out.mkdir(parents=True)
             (out / "review_breakthrough.json").write_text(
                 json.dumps({"review_mode": "independent", "verdict": "pass", "reviewer": "test",
-                            "checks": {"old_template": "pass", "component": "pass", "assembly": "pass"}},
+                            "checks": {"old_template": "pass", "break_template": "pass", "demo": "pass"}},
                            ensure_ascii=False),
                 encoding="utf-8")
             tmp = Path(tempfile.mkdtemp()) / "final.json"
@@ -296,7 +296,7 @@ class TestRender(unittest.TestCase):
     def test_breakthrough_official_render_requires_review(self):
         """走 --project-root 的正式出图必须有审稿记录（不能跳过独立审稿直接落盘）。"""
         with tempfile.TemporaryDirectory() as root:
-            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out = Path(root) / "图片输出" / "破模板化-综合分析-01"
             out.mkdir(parents=True)
             tmp = Path(tempfile.mkdtemp()) / "final.json"
             tmp.write_text(json.dumps(BREAKTHROUGH, ensure_ascii=False), encoding="utf-8")
@@ -307,7 +307,7 @@ class TestRender(unittest.TestCase):
 
     def test_breakthrough_rejects_non_dict_review(self):
         with tempfile.TemporaryDirectory() as root:
-            out = Path(root) / "图片输出" / "模板突破-综合分析-01"
+            out = Path(root) / "图片输出" / "破模板化-综合分析-01"
             out.mkdir(parents=True)
             (out / "review_breakthrough.json").write_text('["independent","pass"]', encoding="utf-8")
             tmp = Path(tempfile.mkdtemp()) / "final.json"

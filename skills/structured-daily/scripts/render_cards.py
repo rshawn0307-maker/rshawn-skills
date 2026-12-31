@@ -5,7 +5,7 @@
 三种模式，共用同一套视觉资产：
   --mode tips    考官视角 / 展开说说：封面 → 万能展开法总述 → N 档递进 → 避坑 → 品牌页
   --mode answer  答一道 / 每日一练：封面 → 思维导图 → 逐字稿（自动分页）→ 收尾引流 → 品牌页
-  --mode breakthrough 模板突破：封面 → 旧模板拆穿 → 新组件（三层骨架）→ 真题装配 → 复盘 → 品牌页
+  --mode breakthrough 破模板化：封面 → 旧模板 → 破模板（三步）→ 真题示范 → 一眼记住 → 品牌页
 
 画布 1080×1440，PIL 直出。视觉契约以 references/DESIGN.md 为唯一事实源。
 字体：Songti SC（宋体，Black/Bold/Regular）+ SourceHanSansSC-Bold（页脚）。
@@ -279,7 +279,7 @@ def cover(title_lines: list[str], kicker: str | None = None,
                (W - MARGIN_R + 6, ly)], fill=CREAM)
     # 底部标语
     d.ellipse((MARGIN_L + 2, 1246, MARGIN_L + 20, 1264), fill=CREAM)
-    d.text((MARGIN_L + 36, 1240), footer_note, font=font("regular", 28), fill=CREAM, anchor="lm")
+    d.text((MARGIN_L + 36, 1255), footer_note, font=font("regular", 28), fill=CREAM, anchor="lm")
     # 页脚带
     d.rectangle((0, FOOTER_TOP, W, H), fill=CREAM)
     d.text((MARGIN_L, FOOTER_TOP + FOOTER_H / 2), "有逻辑 · 有观点 · 有表达",
@@ -522,7 +522,7 @@ class Flow:
 
 
 def quote_block(flow: Flow, text: str, size=30, color=(78, 74, 70)):
-    """左侧竖线引用块（总述/导语/组件原文）。"""
+    """左侧竖线引用块（总述/导语/破模板原文）。"""
     sizes = {"regular": size}
     lines = wrap_text([(text, "regular")], sizes, W - MARGIN_L - MARGIN_R - 60)
     h = len(lines) * int(size * 1.6)
@@ -533,8 +533,8 @@ def quote_block(flow: Flow, text: str, size=30, color=(78, 74, 70)):
     flow.y = y0 + h + 26
 
 
-def skeleton_line(flow: Flow, skeleton: list[str], label: str = "骨架", space_before=18):
-    """把三层骨架画成一行可背走的箭头链：骨架：A → B → C。"""
+def skeleton_line(flow: Flow, skeleton: list[str], label: str = "记住这三步", space_before=18):
+    """把三步写成一行可背走的箭头链：记住这三步：A → B → C。"""
     segs = [(label + "：", "bold"), (" → ".join(skeleton), "bold")]
     sizes = {"bold": 30}
     lines = wrap_text(segs, sizes, W - MARGIN_L - MARGIN_R)
@@ -590,8 +590,8 @@ ANSWER_REQUIRED = ["question", "break_angle", "break_angle_reason", "core_views_
                    "core_views_intro", "opening", "point1_lead", "point1_body",
                    "point2_lead", "point2_body", "point3_lead", "point3_body", "closing"]
 TIPS_REQUIRED = ["cover_title", "overview_title", "overview_intro", "tiers"]
-BREAKTHROUGH_REQUIRED = ["issue", "cover_title", "cover_line2", "old_template", "component", "demo", "recap"]
-BREAKTHROUGH_LAYERS = ("危害层", "原因层", "对策层", "意义层")
+BREAKTHROUGH_REQUIRED = ["issue", "cover_title", "cover_line2", "old_template", "break_template", "demo", "recap"]
+BREAKTHROUGH_KINDS = ("原因", "危害", "对策", "意义")
 
 
 def validate(data: dict, mode: str) -> list[str]:
@@ -651,20 +651,20 @@ def validate(data: dict, mode: str) -> list[str]:
             for k in ("quote", "why"):
                 if not str(ot.get(k, "")).strip():
                     errs.append(f"缺字段: old_template.{k}")
-        comp = data.get("component")
-        if not isinstance(comp, dict):
-            errs.append("component 必须是对象")
+        bt = data.get("break_template")
+        if not isinstance(bt, dict):
+            errs.append("break_template 必须是对象")
         else:
-            for k in ("layer", "name", "trigger", "text"):
-                if not str(comp.get(k, "")).strip():
-                    errs.append(f"缺字段: component.{k}")
-            if str(comp.get("layer", "")).strip() not in BREAKTHROUGH_LAYERS:
-                errs.append("component.layer 必须是 危害层/原因层/对策层/意义层 之一")
-            sk = comp.get("skeleton")
+            for k in ("kind", "trigger", "text"):
+                if not str(bt.get(k, "")).strip():
+                    errs.append(f"缺字段: break_template.{k}")
+            if str(bt.get("kind", "")).strip() not in BREAKTHROUGH_KINDS:
+                errs.append("break_template.kind 必须是 原因/危害/对策/意义 之一")
+            sk = bt.get("skeleton")
             if not (isinstance(sk, list) and len(sk) == 3 and all(str(x).strip() for x in sk)):
-                errs.append("component.skeleton 必须是 3 条递进短语")
+                errs.append("break_template.skeleton 必须是 3 条短句")
             elif any(len(str(x).strip()) > 14 for x in sk):
-                errs.append("component.skeleton 每条不得超过 14 字")
+                errs.append("break_template.skeleton 每条不得超过 14 字")
         demo = data.get("demo")
         if not isinstance(demo, dict):
             errs.append("demo 必须是对象")
@@ -751,41 +751,41 @@ def render_answer(data: dict) -> list[Image.Image]:
 
 
 def render_breakthrough(data: dict) -> list[Image.Image]:
-    """模板突破：封面 → 拆旧换新（旧模板＋新组件，1+）→ 真题装配（1+）→ 一眼记住（1+）→ 品牌页。
+    """破模板化：封面 → 旧模板＋破模板（1+）→ 真题示范（1+）→ 一眼记住（1+）→ 品牌页。
 
-    默认 5 张；各页内超长自动续页。篇幅红线由 check_voice 把控。
+    固定 5 张；超出即 FAIL（由 main 判定）。篇幅红线由 check_voice 把控。
     """
-    ot, comp, demo = data["old_template"], data["component"], data["demo"]
+    ot, bt, demo = data["old_template"], data["break_template"], data["demo"]
     imgs = [cover([data["cover_title"], data["cover_line2"]],
-                  kicker=f"模板突破 · {data['issue']}",
-                  footer_note="一期只换一件旧模板",
-                  title_size=68, start_y=360, line_h=100, subtitle_size=44)]
+                  kicker=f"破模板化 · {data['issue']}",
+                  footer_note="一期破一个旧模板",
+                  title_size=62, start_y=380, line_h=96, subtitle_size=44)]
     flow = Flow()
 
-    # 1) 拆旧换新（同页）：旧模板为什么失灵 → 新组件
-    flow.heading("旧模板，考官听腻了", size=42, color=RED, kind="black", keep_with_next=True)
+    # 1) 旧模板 → 破模板（同页）
+    flow.heading("旧模板，别再背了", size=42, color=RED, kind="black", keep_with_next=True)
     quote_block(flow, ot["quote"], size=30)
     flow.paragraph([(ot["why"], "regular")], space_before=2)
     flow.rule(space_before=20, space_after=14)
-    flow.heading(f"新组件 · {comp['layer']}｜{comp['name']}", size=42, color=RED,
+    flow.heading(f"破模板｜{bt['kind']}这样答", size=42, color=RED,
                  kind="bold", keep_with_next=True)
-    flow.paragraph([("什么时候用：", "bold"), (comp["trigger"], "regular")],
+    flow.paragraph([("什么时候用：", "bold"), (bt["trigger"], "regular")],
                    sizes={"bold": 30, "regular": 30}, line_h=46, space_before=0, indent=False)
-    quote_block(flow, comp["text"], size=31, color=INK)
-    skeleton_line(flow, comp["skeleton"], space_before=10)
+    quote_block(flow, bt["text"], size=31, color=INK)
+    skeleton_line(flow, bt["skeleton"], space_before=10)
     flow.new_page()
 
-    # 2) 真题装配
-    flow.heading("真题装配", size=42, color=RED, kind="black", keep_with_next=True)
+    # 2) 真题示范
+    flow.heading("真题示范", size=42, color=RED, kind="black", keep_with_next=True)
     question_box(flow, demo["question"], demo.get("source"))
     flow.paragraph([(demo["assembled"], "regular")], space_before=2)
-    flow.paragraph([("这一段的劲：", "bold"), (demo["note"], "regular")],
+    flow.paragraph([("为什么这样答：", "bold"), (demo["note"], "regular")],
                    sizes={"bold": 30, "regular": 30}, line_h=48, space_before=18, indent=False)
     flow.new_page()
 
     # 3) 记忆卡 + 边界 + CTA
     flow.heading("一眼记住", size=42, color=RED, kind="black", keep_with_next=True)
-    skeleton_stack(flow, comp["skeleton"], space_before=4)
+    skeleton_stack(flow, bt["skeleton"], space_before=4)
     flow.paragraph([(data["recap"], "regular")], space_before=10)
     cta = str(data.get("cta") or DEFAULT_CTA)
     flow.rule()
@@ -827,7 +827,7 @@ def verify_layout(imgs: list[Image.Image]) -> list[str]:
 
 # ---------------- CLI ----------------
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="总分总出图（模板突破 / 旧考官视角 / 答一道）")
+    ap = argparse.ArgumentParser(description="总分总出图（破模板化 / 旧考官视角 / 答一道）")
     ap.add_argument("--mode", choices=["breakthrough", "tips", "answer"], required=True)
     ap.add_argument("--final", required=True, help="final JSON")
     ap.add_argument("--outdir", required=True, help="输出目录")
@@ -844,7 +844,7 @@ def main(argv=None):
             print(f"[FAIL] {e}", file=sys.stderr)
         return 1
     if args.mode == "breakthrough":
-        # 模板突破：渲染/--check 内置内容门禁，防止绕过工作流直接出图
+        # 破模板化：渲染/--check 内置内容门禁，防止绕过工作流直接出图
         import check_voice as _cv
         fails, _warns = _cv.check_breakthrough(data)
         if fails:
@@ -887,9 +887,9 @@ def main(argv=None):
                     or rv.get("review_mode") not in ("independent", "self")
                     or not str(rv.get("reviewer", "")).strip()
                     or not isinstance(checks, dict)
-                    or any(checks.get(k) != "pass" for k in ("old_template", "component", "assembly"))):
+                    or any(checks.get(k) != "pass" for k in ("old_template", "break_template", "demo"))):
                 print("[FAIL] review_breakthrough.json 需含 review_mode(independent|self)、reviewer、"
-                      "verdict=pass，且 checks.old_template/component/assembly 全为 pass",
+                      "verdict=pass，且 checks.old_template/break_template/demo 全为 pass",
                       file=sys.stderr)
                 return 1
             if rv.get("review_mode") == "self":
@@ -898,7 +898,7 @@ def main(argv=None):
     else:
         imgs = render_answer(data)
     if args.mode == "breakthrough" and len(imgs) != 5:
-        print(f"[FAIL] 模板突破必须正好 5 张（当前 {len(imgs)} 张）：拆旧换新/真题装配/一眼记住超出一页，"
+        print(f"[FAIL] 破模板化必须正好 5 张（当前 {len(imgs)} 张）：旧模板＋破模板/真题示范/一眼记住超出一页，"
               "按 references/content-voice.md §2A 删字后重跑（不许靠续页凑数）", file=sys.stderr)
         return 1
     problems = verify_layout(imgs)
@@ -911,7 +911,7 @@ def main(argv=None):
         old.unlink()
     content_n = len(imgs) - 2
     if args.mode == "breakthrough":
-        names = ["01-封面", "02-拆旧换新", "03-真题装配", "04-一眼记住", "05-品牌页"]
+        names = ["01-封面", "02-旧模板与破模板", "03-真题示范", "04-一眼记住", "05-品牌页"]
     else:
         names = ["01-封面"]
         if args.mode == "tips":

@@ -188,7 +188,7 @@ class TestTipsZhiliMinsheng(unittest.TestCase):
 
 
 class TestBreakthrough(unittest.TestCase):
-    """模板突破线：B1 真旧模板 / B2 不退回空话 / B3 三层骨架落地 / B4 装配真题 / B5 篇幅。"""
+    """破模板化：B1 真旧模板 / B2 不退回空话 / B3 三步落地 / B4 真题示范 / B5 篇幅 / B6 标语 / B7 说人话。"""
 
     def test_good_fixture_passes(self):
         fails, _ = cv.check_breakthrough(BREAKTHROUGH)
@@ -202,27 +202,27 @@ class TestBreakthrough(unittest.TestCase):
 
     def test_old_cliche_in_new_answer_fails_b2(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        d["component"]["text"] += "说到底还是监管不到位。"
+        d["break_template"]["text"] += "说到底还是监管不到位。"
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B2" in f for f in fails))
 
     def test_skeleton_missing_in_assembled_fails_b3(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        d["demo"]["assembled"] = d["demo"]["assembled"].replace("监督缺硬约束", "监督太软")
+        d["demo"]["assembled"] = d["demo"]["assembled"].replace("监督没力度", "监督不到位")
         fails, _ = cv.check_breakthrough(d)
-        self.assertTrue(any("B3" in f and "监督缺硬约束" in f for f in fails))
+        self.assertTrue(any("B3" in f and "监督没力度" in f for f in fails))
 
     def test_copy_paste_demo_fails_b4(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        d["demo"]["assembled"] = d["component"]["text"]
+        d["demo"]["assembled"] = d["break_template"]["text"]
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B4" in f for f in fails))
 
     def test_near_copy_demo_fails_b4(self):
         """只替换两三个词的「近似复制」也必须被 B4 拦下。"""
         d = copy.deepcopy(BREAKTHROUGH)
-        d["demo"]["assembled"] = (d["component"]["text"]
-                                  .replace("基层", "乡镇").replace("项目", "工程")
+        d["demo"]["assembled"] = (d["break_template"]["text"]
+                                  .replace("基层", "乡镇").replace("卫生", "环境")
                                   .replace("群众", "村民"))
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B4" in f for f in fails))
@@ -254,9 +254,9 @@ class TestBreakthrough(unittest.TestCase):
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B5 cover_title" in f for f in fails))
 
-    def test_malformed_component_does_not_crash(self):
+    def test_malformed_break_template_does_not_crash(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        d["component"] = "not-a-dict"
+        d["break_template"] = "not-a-dict"
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(fails)
 
@@ -274,14 +274,14 @@ class TestBreakthrough(unittest.TestCase):
 
     def test_duplicate_skeleton_fails_b3(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        sk = d["component"]["skeleton"]
-        d["component"]["skeleton"] = [sk[0], sk[0], sk[0]]
+        sk = d["break_template"]["skeleton"]
+        d["break_template"]["skeleton"] = [sk[0], sk[0], sk[0]]
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B3" in f and "互不相同" in f for f in fails))
 
     def test_skeleton_out_of_order_fails_b3(self):
         d = copy.deepcopy(BREAKTHROUGH)
-        d["component"]["skeleton"] = list(reversed(d["component"]["skeleton"]))
+        d["break_template"]["skeleton"] = list(reversed(d["break_template"]["skeleton"]))
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B3" in f and "顺序" in f for f in fails))
 
@@ -294,6 +294,28 @@ class TestBreakthrough(unittest.TestCase):
         )
         self.assertEqual(need, 1)
         self.assertIn("政务", overlap)
+
+    def test_jargon_or_shorthand_fails_b7(self):
+        """说人话硬门禁：生造词、黑话、圈内简写（如坑老/三关失守）一律 FAIL。"""
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["demo"]["note"] += "这就是三关失守。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B7" in f and "失守" in f for f in fails))
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["break_template"]["text"] += "这就是坑老。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B7" in f and "坑老" in f for f in fails))
+
+    def test_b7_covers_cover_and_why(self):
+        """B7 必须扫读者看得到的封面/旧模板说明，不能只扫正文。"""
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["cover_line2"] = "换一个组件试试"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B7" in f and "组件" in f for f in fails))
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["old_template"]["why"] += "这是原因层的问题。"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertTrue(any("B7" in f and "原因层" in f for f in fails))
 
 
 if __name__ == "__main__":
