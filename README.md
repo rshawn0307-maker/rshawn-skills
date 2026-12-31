@@ -15,7 +15,7 @@ Shawn 的个人 AI Agent Skill 合集，遵循 Agent Skills 开放标准。每�
 | [PE-lecture](#PE-lecture) | 教师编笔试"举一反三"讲稿生成与反例沉淀 | [查看](#PE-lecture) |
 | [PE-shijiang](#PE-shijiang) | 体育试讲单篇内容生成：基于人教版教材产出教学设计＋试讲稿的单篇 md | [查看](#PE-shijiang) |
 | [PE-trial-daily](#PE-trial-daily) | 体育试讲设计每日一练：拆解教学环节 + 图例 + 试讲逐字稿 docx 自动生成 | [查看](#PE-trial-daily) |
-| [structured-daily](#structured-daily) | 结构化面试三线出图（v5.0.0，总分总纸感 VI，1080×1440 PNG）：**模板突破**（考官线，一期一模板一组件一真题，固定 5 张）＋答一道＋旧 tips 兼容 | [查看](#structured-daily) |
+| [structured-daily](#structured-daily) | 结构化面试三线出图（v5.0.0，总分总纸感 VI，1080×1440 PNG）：**破模板化**（考官线，一期一个旧模板＋一个破模板＋一道真题示范，白话写作，固定 5 张）＋答一道＋旧 tips 兼容 | [查看](#structured-daily) |
 | [PE-bishi-daily](#pe-bishi-daily) | "每天一个体育笔试知识点"帖子 docx 自动生成（可同步 ima 知识库） | [查看](#pe-bishi-daily) |
 | [PE-bishi-jd-daily](#pe-bishi-jd-daily) | 体育笔试简答题每日一练：简答题 + 参考答案 + 要点解析表，保留原版模板与生成门槛 | [查看](#pe-bishi-jd-daily) |
 | [wushi-daily](#wushi-daily) | "公务员务实·岗位业务"小红书图文自动生成（PIL 6 卡 + 双脚本事实门禁） | [查看](#wushi-daily) |
@@ -154,13 +154,13 @@ bash scripts/deploy-local-skill.sh structured-daily --push   # 完整发布：�
 
 结构化面试三线出图 skill（**v5.0.0，2026-12-31**；「总分总」纸感 VI，PIL 直出 1080×1440 PNG，不产出 Word/PDF）。引擎 `scripts/render_cards.py` 共用一套视觉资产：
 
-- **模板突破（`breakthrough`，现行考官线）**：一期只拆一件旧模板、只换一件三层递进的高分组件、只配一道真题装配；**固定 5 张**（封面 / 拆旧换新 / 真题装配 / 一眼记住记忆卡 / 品牌页），六段正文 ≤900 字。模式为「认场景 → 取组件 → 装上去」，组件库 `references/breakthrough-components.md`；门禁 `check_voice --mode breakthrough`（B1 真旧模板双命中、B2 全词表查空话回潮、B3 三层骨架有序去重、B4 去骨架后逐字重合 ≤50%/最长连续 ≤20 字/题干独有词回流、B5 篇幅、B6 注水标语）；正式出图要求 `review_breakthrough.json`（独立审稿记录），写 `progress_breakthrough.json`。触发词：模板突破、拆模板、换组件、考点空话。
+- **破模板化（`breakthrough`，现行考官线）**：一期只拆一个旧模板、只给一个破模板、只配一道真题示范；**固定 5 张**（封面 / 旧模板与破模板 / 真题示范 / 一眼记住记忆卡 / 品牌页），六段正文 ≤900 字。**全篇用小白一听就懂的大白话**：不造词、不用行话/圈内简写（「坑老」写成「骗老人的钱」；对外只叫「旧模板」与「破模板」）。封面顶部「破模板化 · {issue}」，左下「一期破一个旧模板」（圆点与文字居中对齐）。破模板库 `references/breakthrough-templates.md`；门禁 `check_voice --mode breakthrough`（B1 真旧模板双命中、B2 全词表查空话回潮、B3 三步按序去重、B4 去三步后逐字重合 ≤50%/最长连续 ≤20 字/题干独有词回流、B5 篇幅、B6 注水标语、B7 生造词/黑话/简写）；正式出图要求 `review_breakthrough.json`，写 `progress_breakthrough.json`。触发词：破模板化、破模板、拆模板、考点空话。
 - **答一道（`answer`，维护不变）**：出题 → 审题五维 → 定调版逐字稿（700–800 汉字，硬边界 680–820）→ humanizer-zh 诊断/改写 → check_prose → check_voice（R1–R7）→ 独立审稿 → 盲测 → 出图（5–8 张，含思维导图）；保留原 10 步工作流与 `progress_answer.json`。
 - **旧考官视角（`tips`，兼容保留）**：原「展开说说 / 万能展开法」分档帖只用于旧稿复现，不再新增选题。
 
-视觉契约 `references/DESIGN.md`（v5，唯一事实源），内容契约 `references/content-voice.md`（含 §2A 模板突破硬线）；字体 Songti SC＋思源黑体、品牌 logo 与项目根见 SKILL.md。回归 4 套全绿（`test_render_cards` 35 / `test_check_voice` 37 / `test_check_prose` 10 / `test_content_rules` 13）。
+视觉契约 `references/DESIGN.md`（v5，唯一事实源），内容契约 `references/content-voice.md`（含 §2A 破模板化硬线）；字体 Songti SC＋思源黑体、品牌 logo 与项目根见 SKILL.md。回归 4 套全绿（`test_render_cards` 35 / `test_check_voice` 38 / `test_check_prose` 10 / `test_content_rules` 13）。
 
-触发词：模板突破、拆模板、换组件、考点空话、答一道、出题、每日一练、结构化面试练习（旧：「考官视角」「展开说说」「万能展开法」）。
+触发词：破模板化、破模板、拆模板、考点空话、答一道、出题、每日一练、结构化面试练习（旧：「考官视角」「展开说说」「万能展开法」）。
 
 > 归档说明：`skills/_archive/structured-post` 仅作历史留存，不再作为现行技能使用（触发词已由 structured-daily 全盘接替，避免双触发）；`skills/_archive/structured-tips-daily` 已于 2026-11-21 删除（git 历史可查）。
 
