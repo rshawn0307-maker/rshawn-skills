@@ -317,6 +317,13 @@ class TestBreakthrough(unittest.TestCase):
         fails, _ = cv.check_breakthrough(d)
         self.assertTrue(any("B7" in f and "原因层" in f for f in fails))
 
+    def test_interpersonal_cliche_quote_hits_b1(self):
+        """人际关系类旧模板空话（反思自己/主动沟通/加强学习）也能命中 B1。"""
+        d = copy.deepcopy(BREAKTHROUGH)
+        d["old_template"]["quote"] = "“遇到同事不配合，先反思自己，再主动沟通，最后加强学习”"
+        fails, _ = cv.check_breakthrough(d)
+        self.assertFalse(any("B1" in f for f in fails), fails)
+
 
 if __name__ == "__main__":
     loader = unittest.TestLoader()
